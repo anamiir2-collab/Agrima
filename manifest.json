@@ -1,0 +1,41 @@
+{
+  "name": "AMIRIX — نظام إدارة مصانع الورق المتكامل",
+  "short_name": "AMIRIX",
+  "description": "AMIRIX — نظام إدارة مصانع الورق المتكامل. تحكّم في كل تفصيلة.. من أول بكرة. صُنع للتصنيع الذكي.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F5F8F8",
+  "theme_color": "#087E79",
+  "categories": ["business", "productivity"],
+  "icons": [
+    { "src": "assets/icons/amirix-mark.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "تسجيل البكر — إضافة رول جديد",
+      "short_name": "تسجيل بكر",
+      "url": "./index.html#reels-add",
+      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "أذون الصرف",
+      "short_name": "أذون الصرف",
+      "url": "./index.html#issuedocs",
+      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "حجوزات العملاء — تتبع طلبات البكر",
+      "short_name": "حجوزات العملاء",
+      "url": "./index.html#reservations",
+      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

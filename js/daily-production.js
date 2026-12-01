@@ -1,0 +1,199 @@
+/* =========================================================================
+   daily-production.js — Daily production reports
+   Independent report storage; reservation data is read-only.
+   ========================================================================= */
+(function(global){
+  'use strict';
+  const App=global.App, UI=global.UI;
+  const REPORTS_KEY='agrima_daily_production_reports';
+  const SETTINGS_KEY='agrima_daily_production_settings';
+  const esc=UI.esc, fmt=UI.fmtNum;
+  const today=()=>new Date().toISOString().slice(0,10);
+  const read=(key,fallback)=>{try{const v=JSON.parse(localStorage.getItem(key)||'null');return v==null?fallback:v;}catch(e){return fallback;}};
+  const write=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));return true;}catch(e){UI.toast('تعذر الحفظ في مساحة التخزين المحلية','err');return false;}};
+  const uid=()=>((global.crypto&&crypto.randomUUID)?crypto.randomUUID():'dp'+Date.now()+Math.random().toString(16).slice(2));
+  const settings=()=>read(SETTINGS_KEY,[]);
+  const reports=()=>read(REPORTS_KEY,[]);
+  const norm=s=>String(s||'').trim().replace(/\s+/g,' ');
+  const key=(q,g,s,c)=>[norm(q).toLowerCase(),Number(g),Number(s),norm(c).toLowerCase()].join('|');
+  const reservationRows=()=>typeof App.getDailyProductionReservationRows==='function'?App.getDailyProductionReservationRows():[];
+  function getConfiguredRows(quality,gsm){
+    const config=settings().filter(x=>x.enabled!==false);
+    const source=config.length?config:reservationRows().map(r=>({quality:r.quality,gsm:r.gsm,size:r.size,customer:r.customer}));
+    const unique=new Map();
+    source.filter(x=>norm(x.quality)===norm(quality)&&Number(x.gsm)===Number(gsm)).forEach(x=>unique.set(key(x.quality,x.gsm,x.size,x.customer),x));
+    return [...unique.values()].sort((a,b)=>Number(a.size)-Number(b.size)||norm(a.customer).localeCompare(norm(b.customer),'ar'));
+  }
+  function countFor(row){
+    return reservationRows().filter(r=>key(r.quality,r.gsm,r.size,r.customer)===key(row.quality,row.gsm,row.size,row.customer))
+      .reduce((s,r)=>s+Math.max(0,Number(r.qty)||0),0);
+  }
+  function render(host){
+    let editId=null, mode='list';
+    const draw=()=>{
+      const all=reports().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+      const totalBales=all.reduce((s,r)=>s+(Number(r.totalBales)||0),0);
+      host.innerHTML=`
+        <div class="page-head"><h2>تقارير الإنتاج اليومية</h2><div class="head-actions">
+          <button class="btn btn-primary" id="dp-new">+ إنشاء تقرير جديد</button>
+          <button class="btn btn-ghost" id="dp-settings">⚙ إعداد المقاسات</button></div></div>
+        <div class="dp-summary-grid">
+          <div class="dp-summary-card"><span class="muted small">عدد التقارير المحفوظة</span><strong>${fmt(all.length)}</strong></div>
+          <div class="dp-summary-card"><span class="muted small">إجمالي عدد البكر بالتقارير</span><strong>${fmt(totalBales)}</strong></div>
+        </div>
+        <div class="card"><div class="card-head-row"><strong>التقارير السابقة</strong>
+          <input id="dp-search" type="search" placeholder="بحث بالتاريخ أو الصنف أو الجرام"></div>
+          <div id="dp-list"></div></div>`;
+      const list=host.querySelector('#dp-list');
+      const paint=()=>{
+        const q=norm(host.querySelector('#dp-search').value).toLowerCase();
+        const rows=all.filter(r=>!q||[r.date,r.quality,r.gsm].join(' ').toLowerCase().includes(q));
+        list.innerHTML=rows.length?rows.map(r=>`<div class="list-row">
+          <div><strong>${esc(UI.fmtDate(r.date))}</strong><div class="muted small">${esc(r.quality)} — ${esc(r.gsm)} جرام</div>
+          <div class="small">عدد البكر: <b class="dp-number">${fmt(r.totalBales)}</b> · إجمالي الإنتاج: <b>${fmt(r.totalProduction)}</b> طن</div></div>
+          <div class="row gap-sm"><button class="btn btn-ghost btn-sm" data-open="${esc(r.id)}">عرض</button><button class="btn btn-ghost btn-sm" data-edit="${esc(r.id)}">تعديل</button><button class="btn btn-danger btn-sm" data-delete="${esc(r.id)}">حذف</button></div></div>`).join(''):'<p class="muted">لا توجد تقارير محفوظة حتى الآن.</p>';
+        list.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>showReport(b.dataset.open)));
+        list.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>form(b.dataset.edit)));
+        list.querySelectorAll('[data-delete]').forEach(b=>b.addEventListener('click',()=>{if(confirm('هل تريد حذف التقرير؟')){write(REPORTS_KEY,reports().filter(x=>x.id!==b.dataset.delete));draw();}}));
+      };
+      host.querySelector('#dp-search').addEventListener('input',paint);paint();
+      host.querySelector('#dp-new').addEventListener('click',()=>form(null));
+      host.querySelector('#dp-settings').addEventListener('click',settingsView);
+    };
+    function form(id){
+      mode='form';editId=id;
+      const old=id?reports().find(x=>x.id===id):null;
+      const products=[...new Set(reservationRows().map(r=>norm(r.quality)).filter(Boolean))];
+      const savedProducts=[...new Set([...products,...(old?[old.quality]:[])])];
+      host.innerHTML=`<div class="page-head"><h2>${old?'تعديل تقرير الإنتاج':'إنشاء تقرير إنتاج جديد'}</h2><button class="btn btn-ghost" id="dp-back">رجوع</button></div>
+      <div class="card form-card"><form id="dp-form">
+        <div class="form-grid">
+          <label class="field"><span>تاريخ الإنتاج *</span><input type="date" id="dp-date" required value="${esc(old?old.date:today())}"></label>
+          <label class="field"><span>الصنف *</span><select id="dp-quality" required><option value="">اختر الصنف</option>${savedProducts.map(p=>`<option ${old&&old.quality===p?'selected':''}>${esc(p)}</option>`).join('')}</select></label>
+          <label class="field"><span>الجرام *</span><input type="number" min="1" step="any" id="dp-gsm" required value="${esc(old?old.gsm:'')}"></label>
+          <label class="field"><span>من الكود</span><input id="dp-from" inputmode="numeric" value="${esc(old?old.fromCode:'')}"></label>
+          <label class="field"><span>إلى الكود</span><input id="dp-to" inputmode="numeric" value="${esc(old?old.toCode:'')}"></label>
+        </div>
+        <div class="card-head-row"><strong>تفاصيل المقاسات والعملاء</strong><div class="dp-toolbar">
+          <label class="dp-sort-control"><span>ترتيب المقاس</span><select id="dp-size-sort" aria-label="ترتيب المقاس"><option value="asc">من الأصغر إلى الأكبر ↑</option><option value="desc">من الأكبر إلى الأصغر ↓</option></select></label>
+          <button type="button" class="btn btn-ghost btn-sm" id="dp-refresh">تحديث من الحجوزات</button></div></div>
+        <div id="dp-lines"></div>
+        <div class="dp-total-box"><div><span class="muted small">إجمالي عدد البكر (تلقائي)</span><strong id="dp-count">0</strong></div>
+          <label class="field"><span>إجمالي الإنتاج بالطن (يدوي) *</span><input type="number" min="0" step="0.001" id="dp-total" required value="${esc(old?old.totalProduction:'')}"></label></div>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">حفظ التقرير</button><button class="btn btn-ghost" type="button" id="dp-cancel">إلغاء</button></div>
+      </form></div>`;
+      const lines=host.querySelector('#dp-lines');
+      const fill=()=>{
+        const q=host.querySelector('#dp-quality').value,g=host.querySelector('#dp-gsm').value;
+        const config=getConfiguredRows(q,g);
+        const prior=old&&old.lines?old.lines:[];
+        const merged=new Map();
+        config.forEach(x=>{
+          const saved=prior.find(y=>key(y.quality||q,y.gsm||g,y.size,y.customer)===key(q,g,x.size,x.customer));
+          merged.set(key(q,g,x.size,x.customer),{quality:q,gsm:Number(g),size:Number(x.size),customer:x.customer||'',manual:saved?!!saved.manual:false,count:saved?Number(saved.count)||0:countFor({quality:q,gsm:g,size:x.size,customer:x.customer})});
+        });
+        // Keep manually added rows from the saved report even if they are not in settings.
+        prior.forEach(x=>{
+          const k=key(q,g,x.size,x.customer);
+          if(!merged.has(k)) merged.set(k,{quality:q,gsm:Number(g),size:Number(x.size)||0,customer:x.customer||'',count:Number(x.count)||0,manual:true});
+        });
+        renderLines([...merged.values()]);
+      };
+      const renderLines=(rows)=>{
+        const direction=host.querySelector('#dp-size-sort')?.value||'asc';
+        rows.sort((a,b)=>(Number(a.size)-Number(b.size))*(direction==='desc'?-1:1)||norm(a.customer).localeCompare(norm(b.customer),'ar'));
+        lines.innerHTML=`<div class="dp-table-wrap"><table class="dp-table"><thead><tr><th>المقاس</th><th>المصدر</th><th>العميل</th><th>عدد البكر (يدوي)</th><th>إجراء</th></tr></thead><tbody>${rows.map((x,i)=>`<tr data-line="${i}">
+          <td><input class="dp-line-size" type="number" min="0.01" step="any" value="${esc(x.size||'')}" placeholder="المقاس"> ${x.manual?'<span class="dp-src-badge dp-src-manual">يدوي</span>':'<span class="dp-src-badge dp-src-auto">تلقائي</span>'}</td>
+          <td>${x.manual?'إدخال يدوي':'من الحجوزات'}</td>
+          <td><input class="dp-line-customer" type="text" value="${esc(x.customer||'')}" placeholder="اسم العميل (اختياري)"></td>
+          <td><input class="dp-line-count" type="number" min="0" step="1" value="${esc(x.count||0)}"></td>
+          <td><button type="button" class="btn btn-danger btn-sm dp-line-remove">حذف</button></td>
+        </tr>`).join('')}</tbody></table></div>
+        <div class="form-actions"><button type="button" class="btn btn-ghost btn-sm" id="dp-add-line">+ إضافة مقاس وعدد بكر يدويًا</button></div>
+        <p class="muted small">الصفوف «تلقائي» تُقترح من الحجوزات المطابقة، والصفوف «يدوي» إضافات لأغراض التقرير فقط — لا تغيّر سجلات الإنتاج الفعلية أو أرصدة المخزون إطلاقًا.</p>`;
+        lines.dataset.rows=JSON.stringify(rows);
+        updateCount();
+      };
+      const readLineInputs=()=>{
+        return [...lines.querySelectorAll('tbody tr')].map(tr=>({
+          quality:host.querySelector('#dp-quality').value,
+          gsm:Number(host.querySelector('#dp-gsm').value),
+          size:Number(tr.querySelector('.dp-line-size').value)||0,
+          customer:tr.querySelector('.dp-line-customer').value.trim(),
+          count:Math.max(0,Math.floor(Number(tr.querySelector('.dp-line-count').value)||0)),
+          manual:!!tr.querySelector('.dp-src-manual')
+        }));
+      };
+      const updateCount=()=>{
+        const rows=readLineInputs();
+        host.querySelector('#dp-count').textContent=fmt(rows.reduce((s,x)=>s+x.count,0));
+        lines.dataset.rows=JSON.stringify(rows);
+      };
+      lines.addEventListener('input',e=>{if(e.target.matches('.dp-line-size,.dp-line-customer,.dp-line-count'))updateCount();});
+      lines.addEventListener('click',e=>{
+        if(e.target.matches('#dp-add-line')){
+          const rows=readLineInputs();rows.push({quality:host.querySelector('#dp-quality').value,gsm:Number(host.querySelector('#dp-gsm').value),size:'',customer:'',count:0,manual:true});renderLines(rows);
+        }
+        if(e.target.matches('.dp-line-remove')){
+          e.target.closest('tr').remove();updateCount();
+        }
+      });
+      host.querySelector('#dp-quality').addEventListener('change',fill);
+      host.querySelector('#dp-size-sort').addEventListener('change',()=>renderLines(readLineInputs()));
+      host.querySelector('#dp-gsm').addEventListener('input',fill);
+      host.querySelector('#dp-refresh').addEventListener('click',fill);
+      host.querySelector('#dp-back').addEventListener('click',draw);
+      host.querySelector('#dp-cancel').addEventListener('click',draw);
+      host.querySelector('#dp-form').addEventListener('submit',e=>{
+        e.preventDefault();const q=host.querySelector('#dp-quality').value,g=Number(host.querySelector('#dp-gsm').value);
+        const linesData=readLineInputs().filter(x=>x.size>0);
+        if(!linesData.length){UI.toast('أضف مقاسًا واحدًا على الأقل وحدد عدد البكر','err');return;}
+        if(linesData.some(x=>!Number.isFinite(x.count)||x.count<0)){UI.toast('راجع أعداد البكر في الجدول','err');return;}
+        const rec={id:old?old.id:uid(),date:host.querySelector('#dp-date').value,quality:q,gsm:g,fromCode:host.querySelector('#dp-from').value.trim(),toCode:host.querySelector('#dp-to').value.trim(),lines:linesData,totalBales:linesData.reduce((s,x)=>s+Number(x.count||0),0),totalProduction:Number(host.querySelector('#dp-total').value),updatedAt:new Date().toISOString(),createdAt:old?old.createdAt:new Date().toISOString()};
+        const all=reports();const i=all.findIndex(x=>x.id===rec.id);if(i>=0)all[i]=rec;else all.push(rec);
+        if(write(REPORTS_KEY,all)){UI.toast('تم حفظ تقرير الإنتاج');draw();}
+      });
+      if(old){host.querySelector('#dp-quality').value=old.quality;host.querySelector('#dp-gsm').value=old.gsm;}
+      fill();
+    }
+    function settingsView(){
+      const list=settings();
+      host.innerHTML=`<div class="page-head"><h2>إعداد المقاسات والعملاء</h2><button class="btn btn-ghost" id="dp-back">رجوع</button></div>
+      <div class="card"><p class="muted small">هذه الإعدادات مستقلة عن المخزون والحجوزات. أضف صفًا لكل مقاس وعميل؛ العدد في التقرير يُقرأ من الحجوزات المطابقة.</p>
+      <div id="dp-config">${list.map((x,i)=>settingRow(x,i)).join('')}</div>
+      <div class="form-actions"><button class="btn btn-ghost" id="dp-add">+ إضافة مقاس وعميل</button><button class="btn btn-primary" id="dp-save-settings">حفظ الإعدادات</button></div></div>`;
+      const container=host.querySelector('#dp-config');
+      function bind(){
+        container.querySelectorAll('[data-remove]').forEach(b=>b.addEventListener('click',()=>{b.closest('.dp-settings-row').remove();}));
+      }
+      bind();
+      host.querySelector('#dp-add').addEventListener('click',()=>{container.insertAdjacentHTML('beforeend',settingRow({quality:'',gsm:'',size:'',customer:''},container.children.length));bind();});
+      host.querySelector('#dp-save-settings').addEventListener('click',()=>{
+        const rows=[...container.querySelectorAll('.dp-settings-row')].map(row=>({quality:row.querySelector('[data-q]').value.trim(),gsm:Number(row.querySelector('[data-g]').value),size:Number(row.querySelector('[data-s]').value),customer:row.querySelector('[data-c]').value.trim(),enabled:true}));
+        if(rows.some(x=>!x.quality||!x.gsm||!x.size||!x.customer)){UI.toast('أكمل الصنف والجرام والمقاس والعميل لكل سطر','err');return;}
+        if(write(SETTINGS_KEY,rows)){UI.toast('تم حفظ إعدادات المقاسات');draw();}
+      });
+      host.querySelector('#dp-back').addEventListener('click',draw);
+    }
+    function settingRow(x){
+      return `<div class="dp-settings-row"><input data-q placeholder="الصنف" value="${esc(x.quality||'')}"><input data-g type="number" placeholder="الجرام" value="${esc(x.gsm||'')}"><input data-s type="number" placeholder="المقاس" value="${esc(x.size||'')}"><input data-c placeholder="اسم العميل" value="${esc(x.customer||'')}"><button class="btn btn-danger btn-sm" data-remove type="button">حذف</button></div>`;
+    }
+    function showReport(id){
+      const r=reports().find(x=>x.id===id);if(!r)return;
+      const manualBales=(r.lines||[]).filter(x=>x.manual).reduce((s,x)=>s+Number(x.count||0),0);
+      const company=(global.App&&typeof App.companyName==='function')?App.companyName():'اجريماسترز للاستثمار والتنمية الزراعية';
+      host.innerHTML=`<div class="page-head"><h2>معاينة تقرير الإنتاج</h2><div class="head-actions"><button class="btn btn-ghost" id="dp-back">رجوع</button><button class="btn btn-primary" id="dp-print">طباعة A4</button></div></div>
+      <div id="dp-print-root" class="dp-report-sheet"><div class="dp-report-title"><h2 class="dp-company-name">${esc(company)}</h2><h3>تقرير الإنتاج اليومي</h3><b>${esc(UI.fmtDate(r.date))}</b></div>
+      <div class="dp-report-meta"><div>الصنف: <b>${esc(r.quality)}</b></div><div>الجرام: <b>${fmt(r.gsm)}</b></div><div>من الكود: <b>${esc(r.fromCode||'—')}</b></div><div>إلى الكود: <b>${esc(r.toCode||'—')}</b></div></div>
+      <div class="dp-table-wrap"><table class="dp-table"><thead><tr><th>المقاس</th><th>العميل</th><th>العدد</th></tr></thead><tbody>${(r.lines||[]).map(x=>`<tr><td>${fmt(x.size)}</td><td>${esc(x.customer)}</td><td>${fmt(x.count)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="2">إجمالي عدد البكر</td><td>${fmt(r.totalBales)}</td></tr></tfoot></table></div>
+      <div class="dp-total-box"><div>إجمالي الإنتاج بالطن<strong>${fmt(r.totalProduction)}</strong></div><div>عدد البكر<strong>${fmt(r.totalBales)}</strong></div></div>
+      ${manualBales?`<p class="muted small" style="margin:.6rem 0 0">يدوي داخل التقرير: ${fmt(manualBales)} بكرة مضافة يدويًا — لأغراض التقرير فقط، لا تدخل سجلات الإنتاج الفعلية ولا أرصدة المخزون.</p>`:''}</div>`;
+      host.querySelector('#dp-back').addEventListener('click',draw);
+      host.querySelector('#dp-print').addEventListener('click',()=>{document.body.classList.add('dp-printing');global.print();setTimeout(()=>document.body.classList.remove('dp-printing'),800);});
+    }
+    draw();
+  }
+  function settingRow(x){return `<div class="dp-settings-row"><input data-q placeholder="الصنف" value="${esc(x.quality||'')}"><input data-g type="number" placeholder="الجرام" value="${esc(x.gsm||'')}"><input data-s type="number" placeholder="المقاس" value="${esc(x.size||'')}"><input data-c placeholder="اسم العميل" value="${esc(x.customer||'')}"><button class="btn btn-danger btn-sm" data-remove type="button">حذف</button></div>`;}
+  App.registerView('daily-production',render);
+  global.addEventListener('beforeprint',()=>{});
+})(window);

@@ -1,0 +1,309 @@
+/* =========================================================================
+   print.css — AMIRIX PRINT STANDARD v33 · نظام الطباعة الموحد
+   -------------------------------------------------------------------------
+   قاعدة أساسية: الورقة المطبوعة تحتوي «التقرير فقط» — لا فلاتر، لا حقول
+   إدخال، لا قوائم منسدلة، لا أزرار، ولا أي عنصر تحكم بالشاشة.
+
+   المحاور:
+   1) @page A4 + هوامش ثابتة + صفحة عرضية اختيارية (named page).
+   2) إخفاء chrome التطبيق وكل عناصر التحكم في كل مسارات الطباعة:
+      - التقارير (window.print مع #print-root)
+      - محرك الطباعة الموحد (App.printModel مع #print-root-model)
+      - إذن الصرف A4 (#issuedoc)
+      - تقرير الإنتاج اليومي (dp-printing)
+      - طباعة جدول الحجوزات الموحّد من الشاشة
+   3) الإخفاء بـ display:none حصراً — لا visibility:hidden — حتى لا يبقى
+      أي فراغ مكان الفلاتر ويبدأ التقرير من أعلى مساحة الطباعة مباشرة.
+   4) جداول احترافية: تكرار رأس الجدول في كل صفحة، منع كسر الصف،
+      توقيعات وإجماليات آخر صفحة فقط، أرقام صفحات «س / ع».
+   5) تذييل AMIRIX موحّد 7pt أسفل كل ورقة (body::after ثابت يتكرر تلقائياً).
+   قواعد هنا لا تؤثر على الشاشة إطلاقاً (كلها داخل @media print، والملف
+   محمّل بوسم media="print").
+   ========================================================================= */
+
+@page { size: A4 portrait; margin: 10mm; }
+
+/* صفحة عرضية اختيارية للتقارير العريضة (model.orientation = 'landscape') */
+@page wide { size: A4 landscape; margin: 8mm; }
+
+@media print {
+
+  /* ===== 1) إخفاء هيكل التطبيق بالكامل ===== */
+  .sidebar, .topbar, .bottom-nav, .nav-backdrop, #toast-host, .modal-overlay,
+  .nav-burger, .install-btn, .sidebar-toggle,
+  .user-chip, .user-menu, .net-status { display: none !important; }
+
+  /* ===== 2) إخفاء كل عناصر التحكم والفلاتر (كل الأقسام) ===== */
+  .page-head, .head-actions, .doc-actions, .btn-row, .form-actions,
+  .report-picker, #rep-filters, .rep-actions, .rep-cards, #rep-cards,
+  .card.filters, .filters, #production-date-panel,
+  .pager, .form-error, .form-hint,
+  /* تقارير الإنتاج اليومية */
+  .dp-summary-grid, .dp-toolbar, #dp-list, #dp-config, #dp-form, #dp-lines,
+  #dp-search, #dp-add-line,
+  /* منتقي البكر وعناصر النماذج */
+  .reel-picker, .picker-list, .line-btns, .line-balance, .remove-size-row,
+  /* أدوات الجداول */
+  .tblf-trigger, .tblf-menu,
+  /* شاشة الحجوزات */
+  .resv-notice, .resv-stats, .resv-print-btn, .resv-multi-print-btn,
+  .resv-print-picker-overlay, .resv-item-actions, .resv-day-filters,
+  .actions-cell { display: none !important; }
+
+  /* إخفاء أي صورة/شعار داخل الورقة — طباعة رسمية أبيض وأسود بلا شعارات */
+  #print-root img, #print-root-model img, .print-page img,
+  .rp-head img, .rp-foot img { display: none !important; }
+
+  /* ===== 3) تصفير هيكل الصفحة — التقرير يبدأ من أعلى مباشرة =====
+     إلغاء min-height:100vh في هيكل التطبيق يمنع الصفحات الوهمية الفارغة
+     بعد آخر صفحة تقرير. */
+  html, body {
+    background: #fff !important;
+    margin: 0 !important; padding: 0 !important;
+    font-size: 12.5px !important;
+    min-height: 0 !important; height: auto !important;
+  }
+  .app-shell, .app-main, .view {
+    display: block !important; padding: 0 !important;
+    max-width: none !important; margin: 0 !important;
+    min-height: 0 !important; height: auto !important;
+  }
+  #print-root {
+    display: block !important; background: #fff !important;
+    padding: 0 !important; gap: 0 !important;
+  }
+  .view > .card.error-card { display: block !important; }
+
+  /* عناصر التحكم المبرزة بقواعد #app عالية النوعية في style.css —
+     نفس النوعية + ترتيب لاحق في المستند ⇒ الإخفاء ينتصر هنا حتماً */
+  #app #rep-filters.filters,
+  #app .resv-day-filters { display: none !important; }
+
+  /* ===== 4) محرك الطباعة الموحد (App.printModel → #print-root-model) =====
+     كل أبناء body الآخرين يُحذفون من التدفق نهائياً (display:none) —
+     لا فراغ مكان الفلاتر ولا صفحات وهمية بعد التقرير. */
+  #print-root-model { display: none; }
+  body.model-printing > *:not(#print-root-model):not(script):not(style) {
+    display: none !important;
+  }
+  body.model-printing #print-root-model {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    background: #fff !important;
+  }
+
+  /* ===== 5) صفحات A4 ===== */
+  .print-page {
+    position: relative !important;
+    box-sizing: border-box !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 277mm !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 0 12mm !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+    color: #000 !important;
+    background: #fff !important;
+    page-break-after: always;
+    break-after: page;
+  }
+  .print-page.is-landscape { min-height: 194mm !important; }
+  .rp-page-footer {
+    position: absolute !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    display: block !important;
+    border-top: .25mm solid #555 !important;
+    padding-top: 2mm !important;
+    margin: 0 !important;
+    color: #000 !important;
+    background: #fff !important;
+    text-align: center !important;
+    direction: ltr !important;
+    white-space: nowrap !important;
+    font: 400 7pt/1.2 Arial, sans-serif !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .print-page:last-child { page-break-after: auto; break-after: auto; }
+  .print-page.probe { display: none !important; }
+
+  /* صفحة عرضية (اختيارية) */
+  .print-page.is-landscape { page: wide; }
+
+  /* عدم فصل عنوان التقرير عن الجدول */
+  .rp-head { break-after: avoid; page-break-after: avoid; break-inside: avoid; }
+
+  /* ===== 6) الجداول — تكرار الرأس وعدم كسر الصفوف ===== */
+  .rp-table thead, .data-table thead, .resv-unified-table thead,
+  .dp-table thead { display: table-header-group !important; }
+  .rp-table tfoot { display: table-footer-group; }
+  .rp-table thead, .rp-table tr,
+  .data-table tbody tr, .resv-unified-table tbody tr, .dp-table tr {
+    page-break-inside: avoid; break-inside: avoid;
+  }
+  .rp-table thead th { break-after: avoid; page-break-after: avoid; }
+
+  /* ===== 7) طباعة أبيض وأسود رسمية ===== */
+  html, body,
+  #print-root, #print-root-model,
+  #print-root .print-page, #print-root-model .print-page {
+    background: #fff !important;
+    color: #000 !important;
+    filter: grayscale(100%) !important;
+    -webkit-print-color-adjust: economy !important;
+    print-color-adjust: economy !important;
+  }
+  .rp-head, .rp-co, .rp-title, .rp-sub, .rp-meta,
+  .doc-page, .doc-page *, .resv-print-heading,
+  .resv-print-company, .resv-print-title, .resv-print-date { color: #000 !important; }
+  .rp-co, .rp-title { font-weight: 800 !important; }
+  .rp-sub, .rp-meta, .rp-ob { color: #222 !important; }
+  .rp-ob { border-color: #888 !important; background: #fff !important; }
+
+  .rp-table th, .rp-table td {
+    border: 1px solid #555 !important; color: #000 !important;
+    background: #fff !important;
+  }
+  .rp-table thead th,
+  .resv-unified-table thead th, .data-table thead th, .doc-meta th,
+  .rp-table tfoot td, .resv-unified-table tfoot td,
+  .doc-total .doc-total-label,
+  .dp-table th, .dp-table tfoot td {
+    background: #e8e8e8 !important; color: #000 !important;
+    border-color: #333 !important;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .rp-table th, .rp-table td,
+  .resv-unified-table th, .resv-unified-table td,
+  .data-table th, .data-table td,
+  .doc-meta th, .doc-meta td {
+    color: #000 !important; border-color: #555 !important;
+    background-color: #fff !important;
+  }
+  .rp-foot { border-color: #444 !important; }
+  .sig i { border-color: #333 !important; }
+  .rp-est { font-weight: 700; }
+
+  /* الجدول الموحّد على الشاشة يُطبع منفذاً بلا تمرير أفقي ولا حد بطاقة */
+  .table-wrap { overflow: visible !important; }
+  .data-table { width: 100% !important; min-width: 0 !important; border-collapse: collapse !important; }
+  .data-table tbody tr { display: table-row !important; }
+  .data-table tbody td, .data-table th {
+    display: table-cell !important;
+    border: 1px solid #777 !important; padding: 4px 5px !important;
+    color: #000 !important; background: #fff !important; font-size: 9px !important;
+  }
+  .data-table tbody td::before { display: none !important; content: none !important; }
+  .data-table button.voucher-no {
+    padding: 0 !important; border: 0 !important; color: #000 !important;
+    background: transparent !important; font-weight: 700 !important;
+  }
+  .resv-chip, .badge {
+    border: 1px solid #888 !important; background: #fff !important; color: #000 !important;
+  }
+  .resv-meta-grid, .stats-grid { break-inside: avoid; page-break-inside: avoid; }
+  .resv-meta, .stat-card, .card {
+    box-shadow: none !important; border-color: #999 !important;
+    background: #fff !important; color: #000 !important;
+  }
+  .resv-unified-table { font-size: 10px !important; }
+  .resv-unified-table .resv-actions-col,
+  .resv-unified-table td.actions-cell { display: none !important; }
+  .resv-unified-table th, .resv-unified-table td {
+    border: 1px solid #555 !important; padding: 5px 6px !important;
+    text-align: center !important; color: #000 !important; background: #fff !important;
+    font-size: 10px !important; white-space: nowrap;
+  }
+  .resv-unified-table thead th {
+    background: #e8e8e8 !important; font-weight: 800 !important;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .resv-unified-table tfoot td {
+    background: #f3f3f3 !important; font-weight: 800 !important;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .resv-unified-table td.resv-cust { font-weight: 700; text-align: start; }
+  .resv-unified-table button.voucher-no {
+    padding: 0 !important; border: 0 !important; color: #000 !important;
+    background: transparent !important; font-weight: 700 !important;
+  }
+
+  /* ===== 8) إذن الصرف A4 — مستند رسمي أبيض وأسود ===== */
+  .doc-meta th, .doc-meta td {
+    border: 1px solid #444 !important; color: #000 !important; background: #fff !important;
+  }
+  .doc-meta th {
+    background: #e8e8e8 !important;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .doc-group { page-break-inside: avoid; break-inside: avoid; }
+  .doc-group-title {
+    color: #000 !important; background: #fff !important; border-color: #444 !important;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .doc-total .doc-total-label {
+    background: #e8e8e8 !important;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .doc-total .doc-total-num { color: #000 !important; }
+  .doc-notes { color: #000 !important; }
+  .doc-issue-table th, .doc-issue-table td { padding: 4px 8px !important; }
+  .print-page .draft-watermark { display: flex !important; color: rgba(0, 0, 0, .08) !important; }
+  .doc-draft .rp-title { color: #000 !important; }
+
+  /* ===== 9) تقرير الإنتاج اليومي (dp-printing) =====
+     المعاينة تحتوي رأس الصفحة (مخفي) + الورقة فقط — لا حاجة لأي حيلة
+     visibility: الإخفاء العام أعلاه كفيل، والورقة في التدفق من أعلى الصفحة. */
+  .dp-report-sheet { border: 0 !important; padding: 0 !important; background: #fff !important; }
+  .dp-report-title { color: #000 !important; background: #fff !important; border-bottom: 2px solid #333 !important; }
+  .dp-company-name, .dp-report-title h3 { color: #000 !important; }
+  .dp-table { width: 100% !important; min-width: 0 !important; border-collapse: collapse !important; }
+  .dp-table th, .dp-table td {
+    border: 1px solid #555 !important; color: #000 !important; background: #fff !important;
+    padding: 5px !important; font-size: 10px !important;
+  }
+  .dp-table th { background: #e8e8e8 !important; color: #000 !important; }
+  .dp-table tbody tr:nth-child(even) td { background: #f6f6f6 !important; }
+  .dp-total-box { display: grid !important; grid-template-columns: 1fr 1fr !important; }
+  .dp-total-box > div { border: 1px solid #555 !important; background: #fff !important; color: #000 !important; }
+  .dp-total-box strong { color: #000 !important; }
+  .dp-report-sheet .muted { color: #333 !important; }
+
+  /* ===== 10) ترويسة وتوقيعات طباعة الحجوزات من الشاشة ===== */
+  .resv-print-heading {
+    display: block !important; text-align: center; color: #000 !important;
+    border-bottom: 2px solid #222; padding: 0 0 8px; margin: 0 0 12px;
+    page-break-after: avoid; break-after: avoid;
+  }
+  .resv-print-company { font-size: 15px; font-weight: 800; }
+  .resv-print-title { font-size: 17px; font-weight: 800; margin-top: 4px; }
+  .resv-print-date { font-size: 10px; margin-top: 4px; color: #333; }
+  [data-trf], [data-link], [data-cnl], [data-unlink], [data-ctrf], [data-edit] {
+    display: none !important;
+  }
+  .resv-unified-table tbody tr, .resv-unified-table tfoot tr {
+    page-break-inside: avoid; break-inside: avoid;
+  }
+  .resv-print-signatures {
+    display: flex !important; justify-content: space-between; gap: 12mm;
+    margin-top: 14mm; padding-top: 5mm;
+    page-break-inside: avoid; break-inside: avoid;
+    color: #000 !important;
+  }
+  .resv-print-sign { flex: 1; text-align: center; font-size: 11px; }
+  .resv-print-sign span {
+    display: block; height: 18mm; border-bottom: 1px dotted #444; margin-top: 3mm;
+  }
+  .resv-items-table tr { page-break-inside: avoid; break-inside: avoid; }
+  .view > .card { break-inside: auto; }
+  .resv-stats-sm { grid-template-columns: repeat(3, 1fr) !important; }
+
+  /* التذييل الرسمي موجود داخل كل صفحة من صفحات محرك التقارير؛
+     لا نستخدم body::after حتى لا يظهر في موضع غير ثابت أو يتكرر مرتين. */
+}

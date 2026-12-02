@@ -6,7 +6,7 @@
    ========================================================================= */
 'use strict';
 
-const CACHE = 'amirix-v33-print-day';
+const CACHE = 'amirix-v43-quality-issues';
 
 const PRECACHE = [
   './',
@@ -29,6 +29,7 @@ const PRECACHE = [
   './js/users.js',
   './js/rolls.js',
   './js/inventory.js',
+  './js/quality-issues.js',
   './js/issuedocs.js',
   './js/reservations.js',
   './js/daily-production.js',

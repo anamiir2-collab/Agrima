@@ -146,7 +146,7 @@
 
   async function buildBackupPayload() {
     const [products, transactions, settings, audit, rolls, reels, permits, customers, importlog,
-      suppliers, purchases, receives, supreturns, qualityissues, qualityissues] = await Promise.all([
+      suppliers, purchases, receives, supreturns, qualityissues] = await Promise.all([
       global.DB.getAll('products'), global.DB.getAll('transactions'),
       global.DB.getAll('settings'), global.DB.getAudit(2000),
       global.DB.getAll('rolls'), global.DB.getAll('reels'),

@@ -159,7 +159,7 @@
       app: 'inventory-pwa', schema: 4, exportedAt: new Date().toISOString(),
       products, transactions, settings, audit: audit.slice(0, 200),
       rolls, reels, permits, customers, importlog,
-      suppliers, purchases, receives, supreturns,
+      suppliers, purchases, receives, supreturns, qualityissues,
       reservationData: collectReservationData(),
     };
   }
@@ -172,7 +172,7 @@
       settings: ['key'], rolls: ['rollNo'], reels: ['id'], permits: ['id'],
       customers: ['name'], importlog: ['key'],
       suppliers: ['name'], purchases: ['id', 'lines'], receives: ['id', 'purchaseId'],
-      supreturns: ['id', 'lines'], qualityissues: ['id', 'reelId', 'rollNo', 'reelNo', 'status'],
+      supreturns: ['id', 'lines'], qualityissues: ['id', 'date', 'size', 'gram', 'qty', 'quality', 'problem', 'company'],
     }[store];
     if (!mustHave) return true; /* مخزن مستقبلي غير معروف: مقبول كما هو */
     return rows.every((r) => r && typeof r === 'object' && mustHave.every((k) => r[k] !== undefined));

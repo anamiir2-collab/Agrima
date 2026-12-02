@@ -26,6 +26,29 @@
   };
   const tons = (kg) => num(kg) / 1000;
 
+  function productOptions() {
+    const options = ['تست لينر معالج', 'توب لاينر'];
+    (App.state.products || []).forEach((item) => {
+      const name = String(item.quality || '').trim();
+      if (!name) return;
+      const family = App.productFamily ? App.productFamily(name) : name;
+      if (!options.some((x) => clean(x) === clean(family))) options.push(family);
+    });
+    return options;
+  }
+
+  function companyOptions() {
+    const values = new Map();
+    const add = (name) => {
+      const value = App.canonicalCustomer ? App.canonicalCustomer(name) : String(name || '').trim();
+      if (!value || clean(value) === clean('الإنتاج')) return;
+      if (!values.has(clean(value))) values.set(clean(value), value);
+    };
+    (App.state.transactions || []).forEach((row) => add(row.customer));
+    (App.state.permits || []).forEach((permit) => add(permit.customer));
+    return [...values.values()].sort((a, b) => a.localeCompare(b, 'ar'));
+  }
+
   let plans = [];
   let selectedMonth = todayMonth();
   let activePlanId = null;
@@ -120,7 +143,7 @@
   function render(host) {
     host.innerHTML = '<div class="ml-loading"><div class="page-head"><div><h2>خطة تحميل الشهر</h2><p class="muted small">تخطيط يدوي لمستهدفات الشركات ومتابعة التنفيذ من أذون الصرف المعتمدة</p></div><div class="head-actions"><button class="btn btn-ghost" id="ml-print">طباعة الخطة</button></div></div>' +
       '<div class="card ml-toolbar"><label class="field"><span>الشهر</span><input type="month" id="ml-month" value="' + esc(selectedMonth) + '"></label>' +
-      '<label class="field ml-product"><span>الصنف / نوع الورق</span><input id="ml-product" type="text" placeholder="اكتب الصنف يدويًا" /></label>' +
+      '<label class="field ml-product"><span>الصنف / نوع الورق</span><select id="ml-product"><option value="">اختر الصنف</option>' + productOptions().map((name) => '<option value="' + esc(name) + '">' + esc(name) + '</option>').join('') + '</select></label>' +
       '<label class="field"><span>إجمالي إنتاج الرول الكامل (طن)</span><input id="ml-full-production" type="number" min="0" step="0.001" /></label>' +
       '<div class="ml-toolbar-actions"><button class="btn btn-primary" id="ml-add-company">+ إضافة شركة</button><button class="btn btn-outline" id="ml-add-gsm">+ إضافة جرام</button></div></div>' +
       '<div class="ml-stats" id="ml-stats"></div>' +
@@ -157,7 +180,8 @@
 
     function openNameForm(kind) {
       const isCompany = kind === 'company';
-      const node = el('<form class="ml-form"><label class="field"><span>' + (isCompany ? 'اسم الشركة' : 'قيمة الجرام') + '</span><input id="ml-new-value" ' + (isCompany ? 'type="text"' : 'type="number" min="1" step="any"') + ' required /></label><div class="form-error" id="ml-form-error"></div><div class="confirm-actions"><button type="button" class="btn btn-primary" id="ml-save-new">إضافة</button><button type="button" class="btn btn-ghost" id="ml-cancel-new">إلغاء</button></div></form>');
+      const companyList = isCompany ? '<datalist id="ml-company-options">' + companyOptions().map((name) => '<option value="' + esc(name) + '"></option>').join('') + '</datalist>' : '';
+      const node = el('<form class="ml-form"><label class="field"><span>' + (isCompany ? 'اسم الشركة' : 'قيمة الجرام') + '</span><input id="ml-new-value" ' + (isCompany ? 'type="text" list="ml-company-options" placeholder="اختر شركة أو اكتب اسمًا جديدًا"' : 'type="number" min="1" step="any"') + ' required /></label>' + companyList + '<div class="form-error" id="ml-form-error"></div><div class="confirm-actions"><button type="button" class="btn btn-primary" id="ml-save-new">إضافة</button><button type="button" class="btn btn-ghost" id="ml-cancel-new">إلغاء</button></div></form>');
       openModal(node, { title: isCompany ? 'إضافة شركة للخطة' : 'إضافة جرام للخطة' });
       node.querySelector('#ml-cancel-new').addEventListener('click', closeModal);
       node.querySelector('#ml-save-new').addEventListener('click', async () => {

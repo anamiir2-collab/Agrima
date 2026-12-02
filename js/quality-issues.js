@@ -12,7 +12,7 @@
       '<div class="stats-grid mb-4" id="qi-stats"></div>'+
       '<div class="card filters"><label class="field"><span>من تاريخ</span><input type="date" id="qi-from"></label><label class="field"><span>إلى تاريخ</span><input type="date" id="qi-to"></label><input id="qi-search" type="search" placeholder="بحث بالمقاس أو الصنف أو الشركة أو المشكلة"><button class="btn btn-ghost" id="qi-clear">عرض الكل</button></div>'+
       '<div id="qi-print-head" class="qi-print-head"><h2>سجل مشاكل جودة البكر</h2><p id="qi-print-period"></p></div>'+
-      '<div class="card table-wrap" id="qi-table"></div><p class="muted small">هذا السجل إداري فقط؛ لا يخصم أي كمية ولا يغيّر حالة أي بكرة في المخزون أو الإنتاج أو أذون الصرف.</p>';
+      '<div class="card table-wrap" id="qi-company-summary"></div><div class="card table-wrap" id="qi-table"></div><p class="muted small">هذا السجل إداري فقط؛ لا يخصم أي كمية ولا يغيّر حالة أي بكرة في المخزون أو الإنتاج أو أذون الصرف.</p>';
     const $=s=>host.querySelector(s);
     function filtered(){
       const from=$('#qi-from').value,to=$('#qi-to').value,q=$('#qi-search').value.trim().toLowerCase();
@@ -20,7 +20,9 @@
     }
     function draw(){
       const list=filtered(), total=list.reduce((s,x)=>s+(Number(x.qty)||0),0);
-      const companies=new Set(list.map(x=>(x.company||'').trim()).filter(Boolean)).size;
+      const byCompany=new Map();list.forEach(x=>{const k=(x.company||'غير محدد').trim();byCompany.set(k,(byCompany.get(k)||0)+(Number(x.qty)||0));});
+      const companies=byCompany.size;
+      $('#qi-company-summary').innerHTML='<h3>إجمالي البكر حسب الشركة المتحملة</h3><table class="data-table"><thead><tr><th>الشركة</th><th>إجمالي عدد البكر</th></tr></thead><tbody>'+(byCompany.size?[...byCompany].sort((a,b)=>a[0].localeCompare(b[0],'ar')).map(([name,n])=>'<tr><td>'+esc(name)+'</td><td>'+fmtNum(n)+'</td></tr>').join(''):'<tr><td colspan="2" class="empty">لا توجد بيانات</td></tr>')+'</tbody></table>';
       $('#qi-stats').innerHTML='<div class="stat-card"><div class="stat-label">عدد السجلات</div><div class="stat-value">'+fmtNum(list.length)+'</div></div><div class="stat-card"><div class="stat-label">إجمالي عدد البكر</div><div class="stat-value">'+fmtNum(total)+'</div></div><div class="stat-card"><div class="stat-label">عدد الشركات المتحملة</div><div class="stat-value">'+fmtNum(companies)+'</div></div>';
       $('#qi-print-period').textContent=($('#qi-from').value||'بداية السجل')+' — '+($('#qi-to').value||'حتى الآن');
       $('#qi-table').innerHTML='<table class="data-table"><thead><tr><th>التاريخ</th><th>المقاس</th><th>الجرام</th><th>العدد</th><th>الصنف</th><th>المشكلة</th><th>الشركة المتحملة</th><th>ملاحظات</th><th class="qi-actions">الإجراءات</th></tr></thead><tbody>'+

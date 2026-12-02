@@ -1596,3 +1596,64 @@ body.modal-open { overflow: hidden; }
     min-width: 120px;
   }
 }
+
+
+/* AMIRIX HOTFIX: force genuinely compact quality date controls on mobile */
+#qi-filters.filters {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: flex-end !important;
+  gap: 8px !important;
+}
+#qi-filters.filters > label.field {
+  display: flex !important;
+  flex: 0 0 88px !important;
+  width: 88px !important;
+  min-width: 88px !important;
+  max-width: 88px !important;
+  margin: 0 !important;
+  gap: 3px !important;
+  font-size: 11px !important;
+}
+#qi-filters.filters > label.field > input[type="date"] {
+  display: block !important;
+  box-sizing: border-box !important;
+  flex: none !important;
+  width: 88px !important;
+  min-width: 88px !important;
+  max-width: 88px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  padding: 3px 4px !important;
+  font-size: 10px !important;
+  line-height: 1 !important;
+}
+#qi-filters.filters > input[type="search"] {
+  flex: 1 1 150px !important;
+  min-width: 120px !important;
+  max-width: none !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+}
+#qi-filters.filters > button {
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+}
+@media (max-width: 639.5px) {
+  #qi-filters.filters > label.field,
+  #qi-filters.filters > label.field > input[type="date"] {
+    flex-basis: 82px !important;
+    width: 82px !important;
+    min-width: 82px !important;
+    max-width: 82px !important;
+  }
+  #qi-filters.filters > label.field > input[type="date"] {
+    height: 34px !important;
+    min-height: 34px !important;
+    max-height: 34px !important;
+    font-size: 9px !important;
+  }
+}

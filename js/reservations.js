@@ -46,6 +46,16 @@
     audit: 'agrima_reservation_audit_log',
   };
   const AUDIT_MAX = 800;
+  const DAILY_PRODUCTION_TONS_KEY = 'agrima_reservation_daily_production_tons';
+  const getDailyProductionTons = (date) => {
+    const all = lsRead(DAILY_PRODUCTION_TONS_KEY, {});
+    return Object.prototype.hasOwnProperty.call(all, String(date || '')) ? all[String(date)] : '';
+  };
+  const saveDailyProductionTons = (date, value) => {
+    const all = lsRead(DAILY_PRODUCTION_TONS_KEY, {});
+    all[String(date)] = Number(value);
+    return lsWrite(DAILY_PRODUCTION_TONS_KEY, all);
+  };
 
   function lsRead(key, fallback) {
     try {
@@ -366,6 +376,14 @@
         <button class="btn btn-ghost" id="rv-clear">${t('reset')}</button>
       </div>
       <div class="stats-grid resv-stats" id="rv-stats"></div>
+      <div class="card resv-daily-production-card">
+        <div class="card-head-row"><strong>${ar() ? 'إجمالي إنتاج اليوم' : 'Daily production total'}</strong><span class="muted small">${ar() ? 'قيمة يدوية مستقلة لكل تاريخ' : 'Manual value saved per date'}</span></div>
+        <div class="form-grid">
+          <label class="field"><span>${ar() ? 'إجمالي الإنتاج بالطن' : 'Total production (tons)'}</span>
+            <input id="rv-production-ton" type="number" min="0" step="0.001" inputmode="decimal" placeholder="0.000" value="${esc(getDailyProductionTons(selDate()))}"></label>
+          <div class="field" style="align-self:end"><button class="btn btn-primary" id="rv-save-production-ton" type="button">${ar() ? 'حفظ إجمالي الإنتاج' : 'Save production total'}</button></div>
+        </div>
+      </div>
       <div class="card resv-report-card" id="rv-report-card">
         <div class="card-head-row"><h3 id="rv-day-title"></h3></div>
         <div class="table-wrap" id="rv-table-host"></div>
@@ -382,6 +400,8 @@
       rows = App.reservationReportRows(custSet, selDate());
       renderRows();
       renderStats();
+      const tonInput = host.querySelector('#rv-production-ton');
+      if (tonInput) tonInput.value = getDailyProductionTons(selDate());
     }
 
     function renderStats() {
@@ -458,6 +478,15 @@
     host.querySelector('#rv-print-multi').addEventListener('click', () => {
       if (typeof App.openCombinedResvPicker === 'function') App.openCombinedResvPicker();
       else toast(ar() ? 'وحدة الطباعة لم تُحمّل بعد' : 'Print module not loaded yet', 'warn');
+    });
+    host.querySelector('#rv-save-production-ton').addEventListener('click', () => {
+      const input = host.querySelector('#rv-production-ton');
+      const raw = input.value.trim();
+      if (raw === '' || !Number.isFinite(Number(raw)) || Number(raw) < 0) {
+        toast(ar() ? 'أدخل إجمالي الإنتاج بالطن كرقم صحيح أو اتركه فارغًا' : 'Enter a valid non-negative production tonnage', 'err');
+        return;
+      }
+      if (saveDailyProductionTons(selDate(), raw)) toast(ar() ? 'تم حفظ إجمالي إنتاج اليوم' : 'Daily production total saved', 'ok');
     });
     host.querySelector('#rv-date').addEventListener('change', (e) => {
       App.resvSelectedDate = e.target.value || todayISO();
@@ -1186,6 +1215,7 @@
   /* ================= 11) التسجيل في المسارات والتحديث الحي ================= */
   /* Read-only provider for daily production reports. Counts are based on the
      original active reservation quantities; this API never writes reservations. */
+  App.getReservationDailyProductionTons = (date) => getDailyProductionTons(date);
   App.getDailyProductionReservationRows = () => {
     const data = computeAll();
     const rows = [];

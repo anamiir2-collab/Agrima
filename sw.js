@@ -6,7 +6,7 @@
    ========================================================================= */
 'use strict';
 
-const CACHE = 'amirix-v47-compact-quality-date';
+const CACHE = 'amirix-v48-quality-date-hotfix';
 
 const PRECACHE = [
   './',

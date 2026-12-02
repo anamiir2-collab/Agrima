@@ -133,6 +133,8 @@
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
+  .rp-footer-rights { display: block !important; font: 400 7pt/1.2 Arial, sans-serif !important; }
+  .rp-footer-developer { display: block !important; margin-top: 1mm !important; font: 400 6.5pt/1.2 Arial, sans-serif !important; }
   .print-page:last-child { page-break-after: auto; break-after: auto; }
   .print-page.probe { display: none !important; }
 
@@ -270,6 +272,22 @@
     background: #fff !important;
   }
   /* عنصر ثابت داخل التقرير يتكرر تلقائياً أسفل كل صفحة مطبوعة */
+  .dp-report-sheet::before {
+    content: "Developed by: Amir Anwar Mohamed";
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: -14mm !important;
+    display: block !important;
+    color: #000 !important;
+    background: #fff !important;
+    text-align: center !important;
+    direction: ltr !important;
+    white-space: nowrap !important;
+    font: 400 6.5pt/1.2 Arial, sans-serif !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
   .dp-report-sheet::after {
     content: "AMIRIX | Smart Paper Manufacturing ERP — All Rights Reserved © 2026";
     position: fixed !important;

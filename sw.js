@@ -6,7 +6,7 @@
    ========================================================================= */
 'use strict';
 
-const CACHE = 'amirix-v49-monthly-loading';
+const CACHE = 'amirix-v50-langfix';
 
 const PRECACHE = [
   './',

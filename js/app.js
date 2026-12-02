@@ -223,6 +223,8 @@
     'reservation-details': 'reservationDetails', 'reservation-form': 'reservationForm',
     'addtx': 'addtx', 'purchase-form': 'purchaseForm', 'purchase-details': 'purchaseDetails',
     'purchases-reports': 'purchaseReports', 'rolls': 'rollsRoute',
+    'daily-production': 'dailyProduction', 'monthly-loading': 'monthlyLoading',
+    'quality-issues': 'qualityIssues', 'audit': 'auditLog',
   };
   function routeTitle(route) {
     const key = ROUTE_LABEL_KEYS[route] || route;
@@ -267,10 +269,18 @@
       n.classList.toggle('active', n.dataset.route === target);
     });
     document.title = `${routeTitle(target)} — ${t('appName')}`;
+    /* اسم القسم الحالي في الشريط العلوي — وفق مواصفة الهيكل العام (ERP Shell) */
+    const sec = document.getElementById('topbar-section');
+    if (sec) sec.textContent = routeTitle(target);
     render();
     closeMobileNav();
   }
   App.navigate = navigate;
+  /* إعادة رسم اسم القسم عند تبديل اللغة (بعد أن تُطبَّق ترجمات data-i18n) */
+  EventBus.on('lang', () => {
+    const sec = document.getElementById('topbar-section');
+    if (sec) sec.textContent = routeTitle(currentRoute);
+  });
   App.rerender = render;
   App.currentRoute = () => currentRoute;
 

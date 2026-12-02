@@ -264,7 +264,11 @@ code {
   border-bottom: 1px solid var(--line);
   position: sticky; top: 0; z-index: 30;
 }
-.topbar-title { font-weight: 700; color: var(--text); font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar-title { font-weight: 700; color: var(--text); font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: baseline; gap: .55rem; min-width: 0; }
+/* اسم القسم الحالي + هوية النظام بجانبه — وفق مواصفة الهيكل العام (ERP Shell) */
+.topbar-section { color: var(--primary-dark); flex-shrink: 0; }
+.topbar-section::after { content: '·'; margin-inline-start: .55rem; color: var(--text-3); font-weight: 400; }
+.topbar-brand-tag { color: var(--text-2); font-weight: 600; font-size: .82rem; overflow: hidden; text-overflow: ellipsis; }
 .topbar-space { flex: 1; }
 /* شريحة تاريخ اليوم مع اسم اليوم — تظهر على الكمبيوتر فقط */
 .topbar-date {

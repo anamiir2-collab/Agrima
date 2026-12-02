@@ -23,6 +23,10 @@
       suppliers: 'الموردون', purchases: 'المشتريات',
       purchaseForm: 'فاتورة شراء', purchaseDetails: 'تفاصيل فاتورة الشراء',
       purchaseReports: 'تقارير المشتريات',
+      /* v50: مفاتيح مسارات كانت بلا ترجمة فكانت تُسقط في عنوان المستند
+         والشريط العلوي على اسم النظام الاحتياطي (audit v50 — T2) */
+      dailyProduction: 'تقارير الإنتاج اليومية', monthlyLoading: 'خطة تحميل الشهر',
+      qualityIssues: 'مشاكل جودة البكر', auditLog: 'سجل العمليات',
       // issue documents
       rollWeight: 'وزن البكرة (كجم)', classification: 'التصنيف',
       tax: 'ضريبي', nontax: 'غير ضريبي', docNo: 'رقم الإذن',
@@ -71,6 +75,8 @@
       suppliers: 'Suppliers', purchases: 'Purchases',
       purchaseForm: 'Purchase invoice', purchaseDetails: 'Purchase invoice details',
       purchaseReports: 'Purchases & suppliers reports',
+      dailyProduction: 'Daily production reports', monthlyLoading: 'Monthly loading plan',
+      qualityIssues: 'Reel quality issues', auditLog: 'Audit log',
       rollWeight: 'Bale weight (kg)', classification: 'Classification',
       tax: 'Tax', nontax: 'Non-tax', docNo: 'Voucher No.',
       addGroup: 'Add group', addSizeRow: 'Add size',
@@ -242,5 +248,9 @@
   };
 
   global.UI = { I18N, setLang, getLang, t, fmtNum, fmtDate, dayName, todayISO, el, esc, toast, openModal, closeModal, confirmDialog, EventBus, ICON };
+  /* v50 audit fix (T1): setLang يبث أحداث اللغة على global.EventBus بينما كان
+     EventBus مصدَّرًا داخل global.UI فقط — فكان البث صامتًا ولا يُعيد رسم أي
+     قسم عند تبديل اللغة (حجوزات البكر مثلاً بثبت لغتها القديمة حتى التنقل). */
+  global.EventBus = EventBus;
   if (typeof module !== 'undefined' && module.exports) module.exports = global.UI;
 })(typeof window !== 'undefined' ? window : globalThis);

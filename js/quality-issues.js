@@ -10,7 +10,7 @@
     const issues=await global.DB.getAll('qualityissues');
     host.innerHTML='<div class="page-head"><div><h2>مشاكل جودة البكر</h2><p class="muted small">إدخال يدوي لعدة مقاسات وشركات في تقرير واحد، دون ارتباط بالمخزون.</p></div><div class="head-actions"><button class="btn btn-primary" id="qi-add">+ تسجيل تقرير جديد</button><button class="btn btn-ghost" id="qi-print">طباعة التقرير A4</button></div></div>'+
       '<div class="stats-grid mb-4" id="qi-stats"></div>'+
-      '<div class="card filters"><label class="field"><span>من تاريخ</span><input type="date" id="qi-from"></label><label class="field"><span>إلى تاريخ</span><input type="date" id="qi-to"></label><input id="qi-search" type="search" placeholder="بحث بالمقاس أو الصنف أو الشركة أو المشكلة"><button class="btn btn-ghost" id="qi-clear">عرض الكل</button></div>'+
+      '<div class="card filters" id="qi-filters"><label class="field"><span>من تاريخ</span><input type="date" id="qi-from"></label><label class="field"><span>إلى تاريخ</span><input type="date" id="qi-to"></label><input id="qi-search" type="search" placeholder="بحث بالمقاس أو الصنف أو الشركة أو المشكلة"><button class="btn btn-ghost" id="qi-clear">عرض الكل</button></div>'+
       '<div id="qi-print-head" class="qi-print-head"><h2>سجل مشاكل جودة البكر</h2><p id="qi-print-period"></p></div>'+
       '<div class="card table-wrap" id="qi-company-summary"></div><div class="card table-wrap" id="qi-table"></div><p class="muted small">كل سطر يمثل مقاسًا وشركة متحملة. يمكن تكرار المقاس لتوزيع كميته على أكثر من شركة. هذا السجل لا يخصم أي كمية من المخزون.</p>';
     const $=s=>host.querySelector(s);

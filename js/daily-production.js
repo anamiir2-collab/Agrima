@@ -23,8 +23,10 @@
   function getConfiguredRows(quality,gsm,from='',to=''){
     const config=settings().filter(x=>x.enabled!==false);
     const periodRows=reservationRows(from,to);
-    const source=(config.length?config:periodRows.map(r=>({quality:r.quality,gsm:r.gsm,size:r.size,customer:r.customer})))
-      .filter(x=>periodRows.some(r=>key(r.quality,r.gsm,r.size,r.customer)===key(x.quality,x.gsm,x.size,x.customer)));
+    // Real reservations in the selected date range are authoritative. Settings
+    // may add ordering/configuration, but must never hide a booked combination.
+    const source=[...periodRows.map(r=>({quality:r.quality,gsm:r.gsm,size:r.size,customer:r.customer})),
+      ...config.filter(x=>periodRows.some(r=>key(r.quality,r.gsm,r.size,r.customer)===key(x.quality,x.gsm,x.size,x.customer)))];
     const unique=new Map();
     source.filter(x=>norm(x.quality)===norm(quality)&&Number(x.gsm)===Number(gsm)).forEach(x=>unique.set(key(x.quality,x.gsm,x.size,x.customer),x));
     return [...unique.values()].sort((a,b)=>Number(a.size)-Number(b.size)||norm(a.customer).localeCompare(norm(b.customer),'ar'));

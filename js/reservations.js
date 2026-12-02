@@ -458,6 +458,7 @@
         if (customerInput) customerInput.value = '';
         refreshRows();
         card.hidden = true;
+        host.classList.remove('resv-history-open');
         host.querySelector('#rv-history-toggle').textContent = ar() ? '▤ سجل كل الحجوزات السابقة' : '▤ All reservation history';
       }));
       tableHost.querySelectorAll('[data-history-open]').forEach(btn => btn.addEventListener('click', () => {
@@ -548,6 +549,7 @@
     host.querySelector('#rv-history-toggle').addEventListener('click', () => {
       const card = host.querySelector('#rv-history-card');
       card.hidden = !card.hidden;
+      host.classList.toggle('resv-history-open', !card.hidden);
       host.querySelector('#rv-history-toggle').textContent = card.hidden
         ? (ar() ? '▤ سجل كل الحجوزات السابقة' : '▤ All reservation history')
         : (ar() ? 'إخفاء السجل الشامل' : 'Hide history');

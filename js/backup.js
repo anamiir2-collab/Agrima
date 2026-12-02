@@ -141,19 +141,19 @@
      supreturns) — plus the independent LocalStorage reservation keys. */
   const BACKUP_STORES = [
     'products', 'transactions', 'settings', 'rolls', 'reels', 'permits',
-    'customers', 'importlog', 'suppliers', 'purchases', 'receives', 'supreturns',
+    'customers', 'importlog', 'suppliers', 'purchases', 'receives', 'supreturns', 'qualityissues',
   ];
 
   async function buildBackupPayload() {
     const [products, transactions, settings, audit, rolls, reels, permits, customers, importlog,
-      suppliers, purchases, receives, supreturns] = await Promise.all([
+      suppliers, purchases, receives, supreturns, qualityissues, qualityissues] = await Promise.all([
       global.DB.getAll('products'), global.DB.getAll('transactions'),
       global.DB.getAll('settings'), global.DB.getAudit(2000),
       global.DB.getAll('rolls'), global.DB.getAll('reels'),
       global.DB.getAll('permits'), global.DB.getAll('customers'),
       global.DB.getAll('importlog'),
       global.DB.getAll('suppliers'), global.DB.getAll('purchases'),
-      global.DB.getAll('receives'), global.DB.getAll('supreturns'),
+      global.DB.getAll('receives'), global.DB.getAll('supreturns'), global.DB.getAll('qualityissues'),
     ]);
     return {
       app: 'inventory-pwa', schema: 4, exportedAt: new Date().toISOString(),
@@ -172,7 +172,7 @@
       settings: ['key'], rolls: ['rollNo'], reels: ['id'], permits: ['id'],
       customers: ['name'], importlog: ['key'],
       suppliers: ['name'], purchases: ['id', 'lines'], receives: ['id', 'purchaseId'],
-      supreturns: ['id', 'lines'],
+      supreturns: ['id', 'lines'], qualityissues: ['id', 'reelId', 'rollNo', 'reelNo', 'status'],
     }[store];
     if (!mustHave) return true; /* مخزن مستقبلي غير معروف: مقبول كما هو */
     return rows.every((r) => r && typeof r === 'object' && mustHave.every((k) => r[k] !== undefined));
@@ -358,6 +358,7 @@
         await global.DB.bulkPut('purchases', data.purchases || []);
         await global.DB.bulkPut('receives', data.receives || []);
         await global.DB.bulkPut('supreturns', data.supreturns || []);
+        await global.DB.bulkPut('qualityissues', data.qualityissues || []);
         if (data.reservationData) restoreReservationData(data.reservationData);
         for (const s of data.settings || []) await global.DB.put('settings', s);
         await global.DB.logAudit({

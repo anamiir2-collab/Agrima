@@ -124,7 +124,11 @@
       ? (app.reservationReportLabels ? app.reservationReportLabels().daily : 'تقرير حجوزات البكر اليومية')
       : (app.reservationReportLabels ? app.reservationReportLabels().combined : 'كشف متابعة حجوزات البكر للعملاء'));
     const subtitle = [];
-    if (isDaily) subtitle.push(labels.resDate + ': ' + isoLabel(opts.date));
+    if (isDaily) {
+      subtitle.push(labels.resDate + ': ' + isoLabel(opts.date));
+      const dailyTons = typeof app.getReservationDailyProductionTons === 'function' ? app.getReservationDailyProductionTons(opts.date) : '';
+      if (dailyTons !== '' && dailyTons != null) subtitle.push((ar() ? 'إجمالي الإنتاج بالطن: ' : 'Total production (tons): ') + num(dailyTons));
+    }
     else {
       const names = getCustomerChoices().filter((c) => opts.customerKeys && opts.customerKeys.has(c.key)).map((c) => c.name);
       if (names.length && names.length <= 6) subtitle.push((ar() ? 'العملاء: ' : 'Customers: ') + names.join('، '));

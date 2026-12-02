@@ -1477,3 +1477,67 @@ body.modal-open { overflow: hidden; }
 /* حاوية محرك الطباعة الموحد — مخفية على الشاشة دائماً حتى لو بقيت صفحات
    في الذاكرة (متصفحات لا تطلق afterprint)؛ تُعرض فقط عبر قواعد الطباعة. */
 #print-root-model { display: none; }
+
+
+/* AMIRIX v40 — focused history mode and compact filters */
+#app .view.resv-history-open .resv-stats,
+#app .view.resv-history-open .resv-daily-production-card,
+#app .view.resv-history-open .resv-report-card {
+  display: none !important;
+}
+#app .resv-history-card { margin-top: .8rem; }
+#app .resv-history-filters {
+  display: grid !important;
+  grid-template-columns: minmax(150px, 1.35fr) minmax(112px, .8fr) minmax(112px, .8fr) auto !important;
+  align-items: end !important;
+  gap: 8px !important;
+  padding: 10px 12px !important;
+}
+#app .resv-history-filters > label.fl {
+  display: flex !important;
+  flex-direction: column !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  gap: 4px !important;
+  font-size: .72rem !important;
+}
+#app .resv-history-filters input {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  padding: 5px 8px !important;
+  font-size: 12px !important;
+  line-height: 1.2 !important;
+}
+#app .resv-history-filters #rv-history-reset {
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 10px !important;
+  white-space: nowrap !important;
+}
+#app .resv-history-table { min-width: 760px; }
+@media (max-width: 760px) {
+  #app .resv-history-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+    padding: 8px !important;
+  }
+  #app .resv-history-filters > label:first-child {
+    grid-column: 1 / -1 !important;
+  }
+  #app .resv-history-filters input {
+    height: 34px !important;
+    min-height: 34px !important;
+    max-height: 34px !important;
+    font-size: 11px !important;
+  }
+  #app .resv-history-filters #rv-history-reset {
+    grid-column: 1 / -1 !important;
+    justify-self: start !important;
+    height: 32px !important;
+    min-height: 32px !important;
+  }
+}

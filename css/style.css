@@ -1545,3 +1545,54 @@ body.modal-open { overflow: hidden; }
 
 /* AMIRIX: remove the separate daily date/customer filter strip from reservations */
 #app .resv-day-filters { display: none !important; }
+
+
+/* AMIRIX — compact date fields in quality-issues filters */
+#app #qi-filters {
+  gap: 8px;
+  align-items: end;
+}
+#app #qi-filters > .field {
+  flex: 0 0 118px;
+  min-width: 0;
+  max-width: 118px;
+  gap: 4px;
+  font-size: .72rem;
+}
+#app #qi-filters > .field input[type="date"] {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  flex: none;
+  height: 36px;
+  min-height: 36px;
+  padding: 5px 7px;
+  font-size: 11px;
+}
+#app #qi-filters > input[type="search"] {
+  flex: 1 1 180px;
+  min-width: 130px;
+  max-width: none;
+}
+#app #qi-filters > .btn {
+  min-height: 36px;
+  height: 36px;
+  padding: 0 12px;
+}
+@media (max-width: 639.5px) {
+  #app #qi-filters > .field {
+    flex: 0 0 108px;
+    max-width: 108px;
+  }
+  #app #qi-filters > .field input[type="date"] {
+    height: 34px;
+    min-height: 34px;
+    font-size: 10px;
+    padding-inline: 5px;
+  }
+  #app #qi-filters > input[type="search"] {
+    flex: 1 1 145px;
+    min-width: 120px;
+  }
+}

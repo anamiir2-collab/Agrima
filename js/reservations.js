@@ -1334,7 +1334,9 @@
           quality: item.quality,
           gsm: Number(item.gsm),
           size: Number(item.size),
-          qty: Math.max(0, (Number(item.qtyRequired) || 0) - (Number(state.transferred) || 0) - (Number(state.cancelled) || 0)),
+          // Match the customer reservation report: transferred reels remain
+          // counted under the original reservation and are never double-counted.
+          qty: Math.max(0, (Number(state.required) || Number(item.qtyRequired) || 0) - (Number(state.cancelled) || 0)),
           transferred: Number(state.transferred) || 0,
           cancelled: Number(state.cancelled) || 0,
         });

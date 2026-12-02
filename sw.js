@@ -6,7 +6,7 @@
    ========================================================================= */
 'use strict';
 
-const CACHE = 'amirix-v44-quality-db-v7';
+const CACHE = 'amirix-v45-manual-quality-print';
 
 const PRECACHE = [
   './',

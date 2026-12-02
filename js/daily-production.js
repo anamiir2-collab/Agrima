@@ -91,6 +91,35 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit">حفظ التقرير</button><button class="btn btn-ghost" type="button" id="dp-cancel">إلغاء</button></div>
       </form></div>`;
       const lines=host.querySelector('#dp-lines');
+      // Suggest the first and last production roll numbers for the selected
+      // date range. The fields remain editable and saved reports keep their
+      // previously stored/manual values until the user changes the dates.
+      let codeRangeRequest = 0;
+      const syncProductionCodeRange = async () => {
+        const request = ++codeRangeRequest;
+        const fromDate = host.querySelector('#dp-from-date').value;
+        const toDate = host.querySelector('#dp-to-date').value;
+        if (!fromDate || !toDate || fromDate > toDate || !global.DB || typeof global.DB.getAll !== 'function') return;
+        try {
+          const productionRolls = await global.DB.getAll('rolls');
+          if (request !== codeRangeRequest || !host.querySelector('#dp-from')) return;
+          const matches = (productionRolls || []).filter(r => {
+            const d = String(r.date || '');
+            return d >= fromDate && d <= toDate && r.rollNo != null && String(r.rollNo).trim() !== '';
+          }).sort((a,b) => Number(a.rollNo) - Number(b.rollNo));
+          const fromInput = host.querySelector('#dp-from');
+          const toInput = host.querySelector('#dp-to');
+          if (matches.length) {
+            fromInput.value = String(matches[0].rollNo);
+            toInput.value = String(matches[matches.length - 1].rollNo);
+          } else {
+            fromInput.value = '';
+            toInput.value = '';
+          }
+        } catch (error) {
+          console.warn('تعذر قراءة أكواد سجل الإنتاج لتقرير الإنتاج اليومي', error);
+        }
+      };
       const fill=()=>{
         const q=host.querySelector('#dp-quality').value,g=host.querySelector('#dp-gsm').value;
         const from=host.querySelector('#dp-from-date').value,to=host.querySelector('#dp-to-date').value;
@@ -147,8 +176,8 @@
           e.target.closest('tr').remove();updateCount();
         }
       });
-      host.querySelector('#dp-from-date').addEventListener('change',fill);
-      host.querySelector('#dp-to-date').addEventListener('change',fill);
+      host.querySelector('#dp-from-date').addEventListener('change',()=>{syncProductionCodeRange();fill();});
+      host.querySelector('#dp-to-date').addEventListener('change',()=>{syncProductionCodeRange();fill();});
       host.querySelector('#dp-quality').addEventListener('change',fill);
       host.querySelector('#dp-size-sort').addEventListener('change',()=>renderLines(readLineInputs()));
       host.querySelector('#dp-gsm').addEventListener('input',fill);
@@ -168,6 +197,7 @@
       });
       if(old){host.querySelector('#dp-quality').value=old.quality;host.querySelector('#dp-gsm').value=old.gsm;}
       fill();
+      if(!old) syncProductionCodeRange();
     }
     function settingsView(){
       const list=settings();

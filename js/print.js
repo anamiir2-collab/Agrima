@@ -60,6 +60,8 @@ const Print = {
       print-color-adjust:exact !important;
     }
   }
+  .print-footer-rights { display:block !important; font:400 7pt/1.2 Arial,sans-serif !important; }
+  .print-footer-developer { display:block !important; margin-top:1mm !important; font:400 6.5pt/1.2 Arial,sans-serif !important; }
   .no-print { position:fixed; top:8px; left:8px; padding:8px 16px; background:#1b4332; color:#fff; border:none; border-radius:6px; font-family:inherit; cursor:pointer; font-size:13px; }
 </style>
 </head>
@@ -87,7 +89,7 @@ ${bodyHtml}
   <div>${meta.sig3 || 'المستلم'}</div>
 </div>
 <div class="foot-note">طُبع من نظام إدارة مصنع الورق بتاريخ ${Utils.nowDateTime()}${meta.pageNote || ''}</div>
-<div class="print-footer">AMIRIX | Smart Paper Manufacturing ERP — All Rights Reserved © 2026</div>
+<div class="print-footer"><span class="print-footer-rights">AMIRIX | Smart Paper Manufacturing ERP — All Rights Reserved © 2026</span><span class="print-footer-developer">Developed by: Amir Anwar Mohamed</span></div>
 </body>
 </html>`);
     win.document.close();

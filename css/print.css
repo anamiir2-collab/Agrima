@@ -353,3 +353,16 @@
 
   /* تذييل تقرير الإنتاج اليومي مستقل عن تذييل محرك التقارير الموحد. */
 }
+
+
+/* ===== AMIRIX manual quality register print ===== */
+@media print {
+  body:has(#qi-print-head) .qi-print-head { display:block !important; text-align:center !important; margin:0 0 8mm !important; color:#000 !important; }
+  body:has(#qi-print-head) .qi-print-head h2 { margin:0 0 3mm !important; font-size:16pt !important; }
+  body:has(#qi-print-head) .qi-print-head p { margin:0 !important; font-size:9pt !important; }
+  body:has(#qi-print-head) #qi-table { display:block !important; overflow:visible !important; }
+  body:has(#qi-print-head) #qi-table .data-table { font-size:9px !important; }
+  body:has(#qi-print-head) #qi-table .data-table th, body:has(#qi-print-head) #qi-table .data-table td { white-space:normal !important; text-align:center !important; }
+  body:has(#qi-print-head) #qi-table .qi-actions { display:none !important; }
+  body:has(#qi-print-head) #qi-table tfoot { display:table-row-group !important; }
+}

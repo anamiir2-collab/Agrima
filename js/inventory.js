@@ -17,6 +17,7 @@
   async function renderInventory(host) {
     let tblf = null; /* فلترة بأسلوب Excel على الجدول المعروض */
     const reels = await global.DB.getAll('reels');
+    const qualityIssues = await global.DB.getAll('qualityissues');
     /* Match the warehouse report exactly: one row per product + GSM + size.
        Roll weights are deliberately NOT a grouping dimension here. */
     const reportBalances = global.CALC.computeBalances(App.state.transactions);
@@ -78,6 +79,7 @@
       let rows = rowsBase.map((r) => Object.assign({}, r, {
         estWeight: global.CALC.productWeight(r.size, r.net, App.state.settings.weightFactor),
         availableReels: matchingReels(r),
+        qualityAlerts: matchingReels(r).filter((reel) => qualityIssues.some((issue) => issue.reelId === reel.id && issue.status !== 'resolved')),
       }));
       if (q) rows = rows.filter((r) => r.quality.toLowerCase().includes(q) || r.family.toLowerCase().includes(q));
       if (fam) rows = rows.filter((r) => r.family === fam);
@@ -95,7 +97,7 @@
           <thead><tr>
             <th>${t('quality')}</th><th>${t('gsm')}</th><th>${t('size')}</th>
             <th class="num">${t('addQty')}</th><th class="num">${t('outQty')}</th>
-            <th class="num">${t('balance')}</th><th class="num">${lang() ? 'الوزن التقريبي (كجم)' : 'Estimated weight (kg)'}</th>
+            <th class="num">${t('balance')}</th><th>تنبيه الجودة</th><th class="num">${lang() ? 'الوزن التقريبي (كجم)' : 'Estimated weight (kg)'}</th>
             <th>${t('actions')}</th>
           </tr></thead>
           <tbody>${rows.length ? rows.map((r) => `
@@ -106,11 +108,12 @@
               <td class="num pos" data-label="${t('addQty')}">${fmtNum(r.add)}</td>
               <td class="num neg" data-label="${t('outQty')}">${fmtNum(r.out)}</td>
               <td data-label="${t('balance')}"><span class="badge bal-pos">${fmtNum(r.net)}</span></td>
+              <td data-label="تنبيه الجودة">${r.qualityAlerts.length ? '<span class="badge badge-gold">⚠ '+fmtNum(r.qualityAlerts.length)+' بكرة</span>' : '<span class="muted">—</span>'}</td>
               <td class="num" data-label="${lang() ? 'الوزن التقريبي' : 'Estimated weight'}">${fmtNum(r.estWeight, 2)}</td>
               <td><button class="link-btn" data-view="${esc(r.key)}">${t('details')}</button></td>
-            </tr>`).join('') : `<tr><td colspan="8" class="empty">${lang() ? 'لا توجد أصناف برصيد مطابقة للبحث' : 'no items match'}</td></tr>`}</tbody>
+            </tr>`).join('') : `<tr><td colspan="9" class="empty">${lang() ? 'لا توجد أصناف برصيد مطابقة للبحث' : 'no items match'}</td></tr>`}</tbody>
           <tfoot><tr>
-            <td colspan="5">${t('total')} (${fmtNum(rows.length)} ${lang() ? 'مقاس' : 'sizes'})</td>
+            <td colspan="6">${t('total')} (${fmtNum(rows.length)} ${lang() ? 'مقاس' : 'sizes'})</td>
             <td class="num">${fmtNum(totalQty)}</td><td class="num">${fmtNum(totalWeight, 2)}</td><td></td>
           </tr></tfoot>
         </table>`;
@@ -121,17 +124,17 @@
       if (tblf) tblf.destroy();
       tblf = global.TBLF.attach({
         table: host.querySelector('#inv-data-table'),
-        skipCols: [7],
-        numericCols: [1, 2, 3, 4, 5, 6],
+        skipCols: [6, 8],
+        numericCols: [1, 2, 3, 4, 5, 7],
         onTotals(visibleTrs) {
           let add = 0, out = 0, net = 0, w = 0, n = 0;
           for (const tr of visibleTrs) {
             const c = tr.cells;
-            if (!c || c.length < 8) continue;
+            if (!c || c.length < 9) continue;
             add += global.TBLF.cellNumber(c[3].textContent) || 0;
             out += global.TBLF.cellNumber(c[4].textContent) || 0;
             net += global.TBLF.cellNumber(c[5].textContent) || 0;
-            w += global.TBLF.cellNumber(c[6].textContent) || 0;
+            w += global.TBLF.cellNumber(c[7].textContent) || 0;
             n++;
           }
           const tds = host.querySelector('#inv-data-table tfoot tr').cells;

@@ -1541,3 +1541,7 @@ body.modal-open { overflow: hidden; }
     min-height: 32px !important;
   }
 }
+
+
+/* AMIRIX: remove the separate daily date/customer filter strip from reservations */
+#app .resv-day-filters { display: none !important; }

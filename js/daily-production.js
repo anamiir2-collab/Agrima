@@ -79,8 +79,8 @@
           <label class="field"><span>إلى تاريخ *</span><input type="date" id="dp-to-date" required value="${esc(old?(old.toDate||old.date):today())}"></label>
           <label class="field"><span>الصنف *</span><select id="dp-quality" required><option value="">اختر الصنف</option>${savedProducts.map(p=>`<option ${old&&old.quality===p?'selected':''}>${esc(p)}</option>`).join('')}</select></label>
           <label class="field"><span>الجرام *</span><input type="number" min="1" step="any" id="dp-gsm" required value="${esc(old?old.gsm:'')}"></label>
-          <label class="field"><span>من الكود</span><input id="dp-from" inputmode="numeric" value="${esc(old?old.fromCode:'')}"></label>
-          <label class="field"><span>إلى الكود</span><input id="dp-to" inputmode="numeric" value="${esc(old?old.toCode:'')}"></label>
+          <label class="field"><span>من الكود</span><input id="dp-from" inputmode="numeric" value="${esc(old?old.fromCode:'')}"><small class="muted">يُقترح تلقائيًا من سجل الإنتاج ويمكن تعديله</small></label>
+          <label class="field"><span>إلى الكود</span><input id="dp-to" inputmode="numeric" value="${esc(old?old.toCode:'')}"><small class="muted">يُقترح تلقائيًا من سجل الإنتاج ويمكن تعديله</small></label>
         </div>
         <div class="card-head-row"><strong>تفاصيل المقاسات والعملاء</strong><div class="dp-toolbar">
           <label class="dp-sort-control"><span>ترتيب المقاس</span><select id="dp-size-sort" aria-label="ترتيب المقاس"><option value="asc">من الأصغر إلى الأكبر ↑</option><option value="desc">من الأكبر إلى الأصغر ↓</option></select></label>

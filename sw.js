@@ -6,7 +6,7 @@
    ========================================================================= */
 'use strict';
 
-const CACHE = 'amirix-v48-quality-date-hotfix';
+const CACHE = 'amirix-v49-monthly-loading';
 
 const PRECACHE = [
   './',
@@ -15,6 +15,7 @@ const PRECACHE = [
   './assets/icons/amirix-mark.svg',
   './css/style.css',
   './css/print.css',
+  './css/monthly-loading.css',
   './assets/fonts/cairo-arabic.woff2',
   './assets/fonts/cairo-latin.woff2',
   './assets/fonts/cairo-latin-ext.woff2',
@@ -30,6 +31,7 @@ const PRECACHE = [
   './js/rolls.js',
   './js/inventory.js',
   './js/quality-issues.js',
+  './js/monthly-loading.js',
   './js/issuedocs.js',
   './js/reservations.js',
   './js/daily-production.js',
@@ -66,9 +68,8 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== location.origin) return; // app has no external runtime deps
+  if (url.origin !== location.origin) return;
 
-  /* navigations: network first (get updates), offline → cached shell */
   if (req.mode === 'navigate') {
     e.respondWith(
       fetch(req)
@@ -82,7 +83,6 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  /* assets: cache first, refresh in background */
   e.respondWith(
     caches.match(req).then((cached) => {
       const refresh = fetch(req)
@@ -99,7 +99,6 @@ self.addEventListener('fetch', (e) => {
   );
 });
 
-/* allow the page to trigger immediate activation on update */
 self.addEventListener('message', (e) => {
   if (e.data === 'SKIP_WAITING') self.skipWaiting();
 });

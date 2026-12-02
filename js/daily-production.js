@@ -16,16 +16,19 @@
   const reports=()=>read(REPORTS_KEY,[]);
   const norm=s=>String(s||'').trim().replace(/\s+/g,' ');
   const key=(q,g,s,c)=>[norm(q).toLowerCase(),Number(g),Number(s),norm(c).toLowerCase()].join('|');
-  const reservationRows=()=>typeof App.getDailyProductionReservationRows==='function'?App.getDailyProductionReservationRows():[];
-  function getConfiguredRows(quality,gsm){
+  const reservationRows=(from='',to='')=>{
+    const rows=typeof App.getDailyProductionReservationRows==='function'?App.getDailyProductionReservationRows():[];
+    return rows.filter(r=>{const d=String(r.reservationDate||'');return (!from||d>=from)&&(!to||d<=to);});
+  };
+  function getConfiguredRows(quality,gsm,from='',to=''){
     const config=settings().filter(x=>x.enabled!==false);
-    const source=config.length?config:reservationRows().map(r=>({quality:r.quality,gsm:r.gsm,size:r.size,customer:r.customer}));
+    const source=config.length?config:reservationRows(from,to).map(r=>({quality:r.quality,gsm:r.gsm,size:r.size,customer:r.customer}));
     const unique=new Map();
     source.filter(x=>norm(x.quality)===norm(quality)&&Number(x.gsm)===Number(gsm)).forEach(x=>unique.set(key(x.quality,x.gsm,x.size,x.customer),x));
     return [...unique.values()].sort((a,b)=>Number(a.size)-Number(b.size)||norm(a.customer).localeCompare(norm(b.customer),'ar'));
   }
-  function countFor(row){
-    return reservationRows().filter(r=>key(r.quality,r.gsm,r.size,r.customer)===key(row.quality,row.gsm,row.size,row.customer))
+  function countFor(row,from='',to=''){
+    return reservationRows(from,to).filter(r=>key(r.quality,r.gsm,r.size,r.customer)===key(row.quality,row.gsm,row.size,row.customer))
       .reduce((s,r)=>s+Math.max(0,Number(r.qty)||0),0);
   }
   function render(host){
@@ -47,9 +50,9 @@
       const list=host.querySelector('#dp-list');
       const paint=()=>{
         const q=norm(host.querySelector('#dp-search').value).toLowerCase();
-        const rows=all.filter(r=>!q||[r.date,r.quality,r.gsm].join(' ').toLowerCase().includes(q));
+        const rows=all.filter(r=>!q||[r.date,r.fromDate,r.toDate,r.quality,r.gsm].join(' ').toLowerCase().includes(q));
         list.innerHTML=rows.length?rows.map(r=>`<div class="list-row">
-          <div><strong>${esc(UI.fmtDate(r.date))}</strong><div class="muted small">${esc(r.quality)} — ${esc(r.gsm)} جرام</div>
+          <div><strong>${esc((r.fromDate||r.date)===(r.toDate||r.date)?UI.fmtDate(r.date):UI.fmtDate(r.fromDate)+' — '+UI.fmtDate(r.toDate))}</strong><div class="muted small">${esc(r.quality)} — ${esc(r.gsm)} جرام</div>
           <div class="small">عدد البكر: <b class="dp-number">${fmt(r.totalBales)}</b> · إجمالي الإنتاج: <b>${fmt(r.totalProduction)}</b> طن</div></div>
           <div class="row gap-sm"><button class="btn btn-ghost btn-sm" data-open="${esc(r.id)}">عرض</button><button class="btn btn-ghost btn-sm" data-edit="${esc(r.id)}">تعديل</button><button class="btn btn-danger btn-sm" data-delete="${esc(r.id)}">حذف</button></div></div>`).join(''):'<p class="muted">لا توجد تقارير محفوظة حتى الآن.</p>';
         list.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>showReport(b.dataset.open)));
@@ -63,12 +66,13 @@
     function form(id){
       mode='form';editId=id;
       const old=id?reports().find(x=>x.id===id):null;
-      const products=[...new Set(reservationRows().map(r=>norm(r.quality)).filter(Boolean))];
+      const products=[...new Set(reservationRows(old?.fromDate||old?.date||'',old?.toDate||old?.date||'').map(r=>norm(r.quality)).filter(Boolean))];
       const savedProducts=[...new Set([...products,...(old?[old.quality]:[])])];
       host.innerHTML=`<div class="page-head"><h2>${old?'تعديل تقرير الإنتاج':'إنشاء تقرير إنتاج جديد'}</h2><button class="btn btn-ghost" id="dp-back">رجوع</button></div>
       <div class="card form-card"><form id="dp-form">
         <div class="form-grid">
-          <label class="field"><span>تاريخ الإنتاج *</span><input type="date" id="dp-date" required value="${esc(old?old.date:today())}"></label>
+          <label class="field"><span>من تاريخ *</span><input type="date" id="dp-from-date" required value="${esc(old?(old.fromDate||old.date):today())}"></label>
+          <label class="field"><span>إلى تاريخ *</span><input type="date" id="dp-to-date" required value="${esc(old?(old.toDate||old.date):today())}"></label>
           <label class="field"><span>الصنف *</span><select id="dp-quality" required><option value="">اختر الصنف</option>${savedProducts.map(p=>`<option ${old&&old.quality===p?'selected':''}>${esc(p)}</option>`).join('')}</select></label>
           <label class="field"><span>الجرام *</span><input type="number" min="1" step="any" id="dp-gsm" required value="${esc(old?old.gsm:'')}"></label>
           <label class="field"><span>من الكود</span><input id="dp-from" inputmode="numeric" value="${esc(old?old.fromCode:'')}"></label>
@@ -85,12 +89,13 @@
       const lines=host.querySelector('#dp-lines');
       const fill=()=>{
         const q=host.querySelector('#dp-quality').value,g=host.querySelector('#dp-gsm').value;
-        const config=getConfiguredRows(q,g);
+        const from=host.querySelector('#dp-from-date').value,to=host.querySelector('#dp-to-date').value;
+        const config=getConfiguredRows(q,g,from,to);
         const prior=old&&old.lines?old.lines:[];
         const merged=new Map();
         config.forEach(x=>{
           const saved=prior.find(y=>key(y.quality||q,y.gsm||g,y.size,y.customer)===key(q,g,x.size,x.customer));
-          merged.set(key(q,g,x.size,x.customer),{quality:q,gsm:Number(g),size:Number(x.size),customer:x.customer||'',manual:saved?!!saved.manual:false,count:saved?Number(saved.count)||0:countFor({quality:q,gsm:g,size:x.size,customer:x.customer})});
+          merged.set(key(q,g,x.size,x.customer),{quality:q,gsm:Number(g),size:Number(x.size),customer:x.customer||'',manual:saved?!!saved.manual:false,count:saved?Number(saved.count)||0:countFor({quality:q,gsm:g,size:x.size,customer:x.customer},from,to)});
         });
         // Keep manually added rows from the saved report even if they are not in settings.
         prior.forEach(x=>{
@@ -138,6 +143,8 @@
           e.target.closest('tr').remove();updateCount();
         }
       });
+      host.querySelector('#dp-from-date').addEventListener('change',fill);
+      host.querySelector('#dp-to-date').addEventListener('change',fill);
       host.querySelector('#dp-quality').addEventListener('change',fill);
       host.querySelector('#dp-size-sort').addEventListener('change',()=>renderLines(readLineInputs()));
       host.querySelector('#dp-gsm').addEventListener('input',fill);
@@ -149,7 +156,9 @@
         const linesData=readLineInputs().filter(x=>x.size>0);
         if(!linesData.length){UI.toast('أضف مقاسًا واحدًا على الأقل وحدد عدد البكر','err');return;}
         if(linesData.some(x=>!Number.isFinite(x.count)||x.count<0)){UI.toast('راجع أعداد البكر في الجدول','err');return;}
-        const rec={id:old?old.id:uid(),date:host.querySelector('#dp-date').value,quality:q,gsm:g,fromCode:host.querySelector('#dp-from').value.trim(),toCode:host.querySelector('#dp-to').value.trim(),lines:linesData,totalBales:linesData.reduce((s,x)=>s+Number(x.count||0),0),totalProduction:Number(host.querySelector('#dp-total').value),updatedAt:new Date().toISOString(),createdAt:old?old.createdAt:new Date().toISOString()};
+        const fromDate=host.querySelector('#dp-from-date').value,toDate=host.querySelector('#dp-to-date').value;
+        if(!fromDate||!toDate||fromDate>toDate){UI.toast('حدد فترة صحيحة: تاريخ البداية يجب ألا يتجاوز تاريخ النهاية','err');return;}
+        const rec={id:old?old.id:uid(),date:fromDate,fromDate,toDate,quality:q,gsm:g,fromCode:host.querySelector('#dp-from').value.trim(),toCode:host.querySelector('#dp-to').value.trim(),lines:linesData,totalBales:linesData.reduce((s,x)=>s+Number(x.count||0),0),totalProduction:Number(host.querySelector('#dp-total').value),updatedAt:new Date().toISOString(),createdAt:old?old.createdAt:new Date().toISOString()};
         const all=reports();const i=all.findIndex(x=>x.id===rec.id);if(i>=0)all[i]=rec;else all.push(rec);
         if(write(REPORTS_KEY,all)){UI.toast('تم حفظ تقرير الإنتاج');draw();}
       });
@@ -183,7 +192,7 @@
       const manualBales=(r.lines||[]).filter(x=>x.manual).reduce((s,x)=>s+Number(x.count||0),0);
       const company=(global.App&&typeof App.companyName==='function')?App.companyName():'اجريماسترز للاستثمار والتنمية الزراعية';
       host.innerHTML=`<div class="page-head"><h2>معاينة تقرير الإنتاج</h2><div class="head-actions"><button class="btn btn-ghost" id="dp-back">رجوع</button><button class="btn btn-primary" id="dp-print">طباعة A4</button></div></div>
-      <div id="dp-print-root" class="dp-report-sheet"><div class="dp-report-title"><h2 class="dp-company-name">${esc(company)}</h2><h3>تقرير الإنتاج اليومي</h3><b>${esc(UI.fmtDate(r.date))}</b></div>
+      <div id="dp-print-root" class="dp-report-sheet"><div class="dp-report-title"><h2 class="dp-company-name">${esc(company)}</h2><h3>تقرير الإنتاج</h3><b>${esc((r.fromDate||r.date)===(r.toDate||r.date)?UI.fmtDate(r.date):UI.fmtDate(r.fromDate)+' — '+UI.fmtDate(r.toDate))}</b></div>
       <div class="dp-report-meta"><div>الصنف: <b>${esc(r.quality)}</b></div><div>الجرام: <b>${fmt(r.gsm)}</b></div><div>من الكود: <b>${esc(r.fromCode||'—')}</b></div><div>إلى الكود: <b>${esc(r.toCode||'—')}</b></div></div>
       <div class="dp-table-wrap"><table class="dp-table"><thead><tr><th>المقاس</th><th>العميل</th><th>العدد</th></tr></thead><tbody>${(r.lines||[]).map(x=>`<tr><td>${fmt(x.size)}</td><td>${esc(x.customer)}</td><td>${fmt(x.count)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="2">إجمالي عدد البكر</td><td>${fmt(r.totalBales)}</td></tr></tfoot></table></div>
       <div class="dp-total-box"><div>إجمالي الإنتاج بالطن<strong>${fmt(r.totalProduction)}</strong></div><div>عدد البكر<strong>${fmt(r.totalBales)}</strong></div></div>

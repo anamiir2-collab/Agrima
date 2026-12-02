@@ -67,7 +67,7 @@
      The upgrade handler below ONLY creates object stores & indexes —
      existing stores, keys and records are never read, rewritten or deleted,
      so upgrading a live user database is purely additive (safe migration). */
-  const DB_VERSION = 5;
+  const DB_VERSION = 6;
 
   let _db = null;
   let _openPromise = null;
@@ -189,6 +189,13 @@
         }
         if (!db.objectStoreNames.contains('stockview')) {
           db.createObjectStore('stockview', { keyPath: 'key' });
+        }
+        /* v6: independent quality issue register; does not modify stock data. */
+        if (!db.objectStoreNames.contains('qualityissues')) {
+          const q = db.createObjectStore('qualityissues', { keyPath: 'id' });
+          q.createIndex('reelId', 'reelId', { unique: false });
+          q.createIndex('status', 'status', { unique: false });
+          q.createIndex('createdAt', 'createdAt', { unique: false });
         }
         /* v5 sync indexes: additive only. Existing rows and object stores remain untouched. */
         ['products', 'transactions', 'rolls', 'reels', 'permits', 'customers', 'audit'].forEach((name) => {
@@ -426,7 +433,7 @@
         DB.clear('customers'), DB.clear('importlog'),
         DB.clear('suppliers'), DB.clear('purchases'),
         DB.clear('receives'), DB.clear('supreturns'),
-        DB.clear('tombstones'), DB.clear('stockview'),
+        DB.clear('tombstones'), DB.clear('stockview'), DB.clear('qualityissues'),
       ]).then(() => Promise.all([
         DB.setSetting('lastImport', null),
         DB.setSetting('docSeqTax', null),

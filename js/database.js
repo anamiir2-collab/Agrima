@@ -67,7 +67,7 @@
      The upgrade handler below ONLY creates object stores & indexes —
      existing stores, keys and records are never read, rewritten or deleted,
      so upgrading a live user database is purely additive (safe migration). */
-  const DB_VERSION = 6;
+  const DB_VERSION = 7;
 
   let _db = null;
   let _openPromise = null;
@@ -190,6 +190,7 @@
         if (!db.objectStoreNames.contains('stockview')) {
           db.createObjectStore('stockview', { keyPath: 'key' });
         }
+        /* v7: repair guard — ensure the quality store exists even if a prior v6 upgrade was partial. */
         /* v6: independent quality issue register; does not modify stock data. */
         if (!db.objectStoreNames.contains('qualityissues')) {
           const q = db.createObjectStore('qualityissues', { keyPath: 'id' });

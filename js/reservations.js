@@ -355,6 +355,7 @@
       <div class="page-head"><h2>${ar() ? 'حجوزات البكر اليومية للعملاء' : 'Daily customer reel reservations'}</h2>
         <div class="head-actions">
           <button class="btn btn-primary" id="rv-new">+ ${ar() ? 'حجز جديد' : 'New reservation'}</button>
+          <button class="btn btn-ghost" id="rv-history-toggle">▤ ${ar() ? 'سجل كل الحجوزات السابقة' : 'All reservation history'}</button>
           <button class="btn btn-primary resv-multi-print-btn" id="rv-print-multi" title="${ar() ? 'طباعة كشف مجمّع لعملاء محددين' : 'Print combined statement for selected customers'}">▤ ${ar() ? 'طباعة كشف مجمّع' : 'Print combined report'}</button>
           <button class="btn btn-ghost resv-print-btn" id="rv-print">▤ ${ar() ? 'طباعة هذا اليوم' : 'Print this day'}</button>
           <button class="btn btn-ghost" id="rv-trf-log">${ar() ? 'سجل التحويلات' : 'Transfer history'}</button>
@@ -375,6 +376,18 @@
           </select></label>
         <button class="btn btn-ghost" id="rv-clear">${t('reset')}</button>
       </div>
+      <div class="card resv-history-card" id="rv-history-card" hidden>
+        <div class="card-head-row"><h3>${ar() ? 'سجل كل الحجوزات السابقة' : 'All reservations history'}</h3>
+          <span class="muted small" id="rv-history-count"></span></div>
+        <div class="filters resv-history-filters">
+          <label class="fl"><span>${ar() ? 'بحث باسم العميل' : 'Search customer'}</span>
+            <input type="search" id="rv-history-search" placeholder="${ar() ? 'اكتب اسم العميل...' : 'Customer name...'}"></label>
+          <label class="fl"><span>${ar() ? 'من تاريخ' : 'From date'}</span><input type="date" id="rv-history-from"></label>
+          <label class="fl"><span>${ar() ? 'إلى تاريخ' : 'To date'}</span><input type="date" id="rv-history-to"></label>
+          <button class="btn btn-ghost" id="rv-history-reset">${t('reset')}</button>
+        </div>
+        <div class="table-wrap" id="rv-history-table-host"></div>
+      </div>
       <div class="stats-grid resv-stats" id="rv-stats"></div>
       <div class="card resv-daily-production-card">
         <div class="card-head-row"><strong>${ar() ? 'إجمالي إنتاج اليوم' : 'Daily production total'}</strong><span class="muted small">${ar() ? 'قيمة يدوية مستقلة لكل تاريخ' : 'Manual value saved per date'}</span></div>
@@ -388,6 +401,74 @@
         <div class="card-head-row"><h3 id="rv-day-title"></h3></div>
         <div class="table-wrap" id="rv-table-host"></div>
       </div>`;
+
+    function renderHistory() {
+      const card = host.querySelector('#rv-history-card');
+      const tableHost = host.querySelector('#rv-history-table-host');
+      if (!card || card.hidden || !tableHost) return;
+      const query = String(host.querySelector('#rv-history-search').value || '').trim().toLocaleLowerCase();
+      const from = host.querySelector('#rv-history-from').value;
+      const to = host.querySelector('#rv-history-to').value;
+      const all = computeAll();
+      const historyRows = [];
+      for (const reservation of all.reservations) {
+        const date = String(reservation.date || String(reservation.createdAt || '').slice(0, 10));
+        if (from && date < from) continue;
+        if (to && date > to) continue;
+        if (query && !String(reservation.customer || '').toLocaleLowerCase().includes(query)) continue;
+        const snap = all.snapshot.get(reservation.id);
+        for (const item of (reservation.items || [])) {
+          const state = snap && snap.items.get(item.id);
+          historyRows.push({
+            reservation, date, item,
+            qty: state ? state.required : Number(item.qtyRequired) || 0,
+            status: reservation.cancelled ? (ar() ? 'ملغى' : 'Cancelled')
+              : (state && state.remaining <= 0 ? (ar() ? 'مكتمل/مغلق' : 'Closed') : (ar() ? 'مفتوح' : 'Open')),
+          });
+        }
+      }
+      historyRows.sort((a,b) => b.date.localeCompare(a.date) ||
+        String(b.reservation.createdAt || '').localeCompare(String(a.reservation.createdAt || '')));
+      const uniqueReservations = new Set(historyRows.map(x => x.reservation.id));
+      const count = host.querySelector('#rv-history-count');
+      if (count) count.textContent = ar()
+        ? `${fmtNum(uniqueReservations.size)} حجز · ${fmtNum(historyRows.length)} بند`
+        : `${uniqueReservations.size} reservations · ${historyRows.length} items`;
+      tableHost.innerHTML = `<table class="data-table resv-history-table">
+        <thead><tr><th>${ar() ? 'التاريخ' : 'Date'}</th><th>${ar() ? 'رقم الحجز' : 'Reservation #'}</th>
+        <th>${ar() ? 'اسم العميل' : 'Customer'}</th><th>${ar() ? 'النوع' : 'Type'}</th>
+        <th class="num">${ar() ? 'الجرام' : 'GSM'}</th><th class="num">${ar() ? 'المقاس' : 'Size'}</th>
+        <th class="num">${ar() ? 'عدد البكر' : 'Reels'}</th><th>${ar() ? 'الحالة' : 'Status'}</th><th>${t('actions')}</th></tr></thead>
+        <tbody>${historyRows.length ? historyRows.map(x => `<tr>
+          <td>${fmtDate(x.date)}</td><td>#${fmtNum(x.reservation.seq)}</td>
+          <td>${esc(x.reservation.customer)}</td><td>${esc(App.productFamily(x.item.quality))}</td>
+          <td class="num">${fmtNum(x.item.gsm)}</td><td class="num">${fmtNum(x.item.size)}</td>
+          <td class="num">${fmtNum(x.qty)}</td><td>${esc(x.status)}</td>
+          <td class="actions-cell"><button class="btn btn-sm btn-ghost" data-history-day="${esc(x.date)}">${ar() ? 'عرض اليوم' : 'View day'}</button>
+          <button class="icon-btn" data-history-open="${esc(x.reservation.id)}" title="${ar() ? 'تفاصيل الحجز' : 'Details'}">👁</button>
+          ${!x.reservation.cancelled ? `<button class="icon-btn" data-history-edit="${esc(x.reservation.id)}" title="${t('edit')}">✎</button>` : ''}
+          </td></tr>`).join('') : `<tr><td colspan="9" class="empty">${ar() ? 'لا توجد حجوزات مطابقة للبحث' : 'No matching reservations'}</td></tr>`}</tbody>
+      </table>`;
+      tableHost.querySelectorAll('[data-history-day]').forEach(btn => btn.addEventListener('click', () => {
+        App.resvSelectedDate = btn.dataset.historyDay;
+        App.resvSelectedCustomer = '';
+        const dateInput = host.querySelector('#rv-date');
+        const customerInput = host.querySelector('#rv-cust');
+        if (dateInput) dateInput.value = App.resvSelectedDate;
+        if (customerInput) customerInput.value = '';
+        refreshRows();
+        card.hidden = true;
+        host.querySelector('#rv-history-toggle').textContent = ar() ? '▤ سجل كل الحجوزات السابقة' : '▤ All reservation history';
+      }));
+      tableHost.querySelectorAll('[data-history-open]').forEach(btn => btn.addEventListener('click', () => {
+        App.pendingReservationId = btn.dataset.historyOpen;
+        App.navigate('reservation-details');
+      }));
+      tableHost.querySelectorAll('[data-history-edit]').forEach(btn => btn.addEventListener('click', () => {
+        App.pendingReservationEdit = btn.dataset.historyEdit;
+        App.navigate('reservation-form');
+      }));
+    }
 
     function selectedCustomer() { return App.resvSelectedCustomer || ''; }
 
@@ -463,6 +544,25 @@
       host2.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => deleteReservation(b.dataset.del, () => refreshRows())));
     }
 
+
+    host.querySelector('#rv-history-toggle').addEventListener('click', () => {
+      const card = host.querySelector('#rv-history-card');
+      card.hidden = !card.hidden;
+      host.querySelector('#rv-history-toggle').textContent = card.hidden
+        ? (ar() ? '▤ سجل كل الحجوزات السابقة' : '▤ All reservation history')
+        : (ar() ? 'إخفاء السجل الشامل' : 'Hide history');
+      if (!card.hidden) renderHistory();
+    });
+    ['#rv-history-search', '#rv-history-from', '#rv-history-to'].forEach(selector => {
+      host.querySelector(selector).addEventListener('input', renderHistory);
+      host.querySelector(selector).addEventListener('change', renderHistory);
+    });
+    host.querySelector('#rv-history-reset').addEventListener('click', () => {
+      host.querySelector('#rv-history-search').value = '';
+      host.querySelector('#rv-history-from').value = '';
+      host.querySelector('#rv-history-to').value = '';
+      renderHistory();
+    });
 
     host.querySelector('#rv-new').addEventListener('click', () => {
       App.pendingReservationEdit = null;

@@ -26,6 +26,9 @@
 /* صفحة عرضية اختيارية للتقارير العريضة (model.orientation = 'landscape') */
 @page wide { size: A4 landscape; margin: 8mm; }
 
+/* مساحة سفلية مستقلة لتذييل تقرير الإنتاج اليومي */
+@page daily-production { size: A4 portrait; margin: 10mm 10mm 16mm; }
+
 @media print {
 
   /* ===== 1) إخفاء هيكل التطبيق بالكامل ===== */
@@ -260,7 +263,33 @@
   /* ===== 9) تقرير الإنتاج اليومي (dp-printing) =====
      المعاينة تحتوي رأس الصفحة (مخفي) + الورقة فقط — لا حاجة لأي حيلة
      visibility: الإخفاء العام أعلاه كفيل، والورقة في التدفق من أعلى الصفحة. */
-  .dp-report-sheet { border: 0 !important; padding: 0 !important; background: #fff !important; }
+  .dp-report-sheet {
+    page: daily-production;
+    border: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+  /* عنصر ثابت داخل التقرير يتكرر تلقائياً أسفل كل صفحة مطبوعة */
+  .dp-report-sheet::after {
+    content: "AMIRIX | Smart Paper Manufacturing ERP — All Rights Reserved © 2026";
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: -10mm !important;
+    display: block !important;
+    box-sizing: border-box !important;
+    border-top: .25mm solid #555 !important;
+    padding-top: 2mm !important;
+    margin: 0 !important;
+    color: #000 !important;
+    background: #fff !important;
+    text-align: center !important;
+    direction: ltr !important;
+    white-space: nowrap !important;
+    font: 400 7pt/1.2 Arial, sans-serif !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
   .dp-report-title { color: #000 !important; background: #fff !important; border-bottom: 2px solid #333 !important; }
   .dp-company-name, .dp-report-title h3 { color: #000 !important; }
   .dp-table { width: 100% !important; min-width: 0 !important; border-collapse: collapse !important; }
@@ -304,6 +333,5 @@
   .view > .card { break-inside: auto; }
   .resv-stats-sm { grid-template-columns: repeat(3, 1fr) !important; }
 
-  /* التذييل الرسمي موجود داخل كل صفحة من صفحات محرك التقارير؛
-     لا نستخدم body::after حتى لا يظهر في موضع غير ثابت أو يتكرر مرتين. */
+  /* تذييل تقرير الإنتاج اليومي مستقل عن تذييل محرك التقارير الموحد. */
 }

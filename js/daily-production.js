@@ -68,7 +68,7 @@
     function form(id){
       mode='form';editId=id;
       const old=id?reports().find(x=>x.id===id):null;
-      const products=[...new Set(reservationRows(old?.fromDate||old?.date||'',old?.toDate||old?.date||'').map(r=>norm(r.quality)).filter(Boolean))];
+      const products=[...new Set(reservationRows().map(r=>norm(r.quality)).filter(Boolean))];
       const savedProducts=[...new Set([...products,...(old?[old.quality]:[])])];
       host.innerHTML=`<div class="page-head"><h2>${old?'تعديل تقرير الإنتاج':'إنشاء تقرير إنتاج جديد'}</h2><button class="btn btn-ghost" id="dp-back">رجوع</button></div>
       <div class="card form-card"><form id="dp-form">

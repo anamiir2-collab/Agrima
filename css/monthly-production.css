@@ -1,0 +1,23 @@
+/* Monthly production report */
+.mp-filter{display:flex;align-items:end;gap:12px;flex-wrap:wrap;padding:16px;margin-bottom:14px}
+.mp-filter .field{min-width:190px;margin:0}
+.mp-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.mp-stat{background:var(--card-bg,var(--surface,#fff));border:1px solid var(--border);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:7px;min-width:0}
+.mp-stat>span{color:var(--muted);font-size:.88rem}
+.mp-stat strong{font-size:1.45rem;color:var(--text);font-weight:800}
+.mp-stat strong small{font-size:.8rem;font-weight:600}
+.mp-stat em{font-style:normal;color:var(--muted);font-size:.82rem}
+.mp-section{padding:16px;margin-bottom:14px}
+.mp-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.mp-section-head h3{margin:0;font-size:1rem}
+.mp-section-head span{color:var(--muted);font-size:.82rem}
+.mp-section .table-wrap{overflow:auto}
+.mp-section table{width:100%;border-collapse:collapse;white-space:nowrap}
+.mp-section th,.mp-section td{padding:10px 12px;border-bottom:1px solid var(--border);text-align:right}
+.mp-section thead th{background:var(--surface-2,var(--surface));font-weight:700}
+.mp-section tfoot th{border-top:2px solid var(--border);font-weight:800}
+.mp-note{padding:10px 12px;border:1px solid var(--border);border-radius:10px;color:var(--muted);font-size:.86rem}
+.mp-footnote{color:var(--muted);font-size:.82rem;margin:12px 2px}
+@media(max-width:900px){.mp-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.mp-summary-grid{gap:8px}.mp-stat{padding:12px}.mp-stat strong{font-size:1.15rem}.mp-section{padding:10px}.mp-section th,.mp-section td{padding:8px;font-size:.82rem}}
+@media print{.mp-filter,.mp-summary-grid,.mp-section,.mp-note,.mp-footnote{display:none!important}}

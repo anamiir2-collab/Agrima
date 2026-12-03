@@ -162,7 +162,8 @@
           // Preserve manually added report-only rows; actual rows always come from registered reels.
           prior.filter(x=>x.manual).forEach(x=>grouped.set('manual|'+key(q,g,x.size,x.customer),{quality:q,gsm:g,size:Number(x.size)||0,customer:x.customer||'',count:Number(x.count)||0,manual:true,weightKg:0}));
           const rows=[...grouped.values()];
-          const reservations=matchingReservationRows(q,g,from,to);
+          const keepSavedCustomerEdits=old&&old.reservationLines&&String(old.fromDate||old.date)===from&&String(old.toDate||old.date)===to&&norm(old.quality)===norm(q)&&Number(old.gsm)===g;
+          const reservations=keepSavedCustomerEdits?old.reservationLines:matchingReservationRows(q,g,from,to);
           const actualWeight=matches.reduce((sum,r)=>sum+(Number(r.weight)||0),0);
           const totalInput=host.querySelector('#dp-total');
           if(totalInput)totalInput.value=(actualWeight/1000).toFixed(3);

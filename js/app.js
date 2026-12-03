@@ -1506,7 +1506,7 @@
   /* سجل حركات الصرف */
   App.registerView('outlog', (host) => txTable(host, {
     title: global.UI.getLang() === 'ar' ? 'سجل حركات الصرف' : 'Withdrawal movements log',
-    filter: (r) => (Number(r.outQty) || 0) > 0, preset: 'out', hideAdd: true, daily: true, dailyKind: 'out', dailyKind: 'out',
+    filter: (r) => (Number(r.outQty) || 0) > 0, preset: 'out', hideAdd: true, daily: true, dailyKind: 'out',
   }));
   App.registerView('baker-issue', (host) => {
     const pending = App.pendingEdit; App.pendingEdit = null;

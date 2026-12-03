@@ -1661,3 +1661,47 @@ body.modal-open { overflow: hidden; }
     font-size: 9px !important;
   }
 }
+
+
+/* Customer activity profiles — compact, responsive AMIRIX layout */
+.cp-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.cp-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 15px 16px;
+}
+.cp-stat span { color: var(--muted); font-size: .82rem; }
+.cp-stat strong { color: var(--text); font-size: 1.35rem; font-weight: 750; }
+.cp-info {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.cp-info > div { display: flex; flex-direction: column; gap: 5px; min-width: 150px; }
+.cp-info > div:first-child { min-width: 190px; }
+.cp-filters { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.cp-filters .field { width: min(190px, 100%); margin: 0; }
+.cp-filters .field input { width: 100%; }
+#cp-reservations, #cp-documents, #cp-transfers { overflow-x: auto; }
+#cp-reservations .data-table, #cp-documents .data-table, #cp-transfers .data-table { min-width: 760px; }
+#cu-rows .btn-sm { white-space: nowrap; }
+@media (max-width: 760px) {
+  .cp-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .cp-stat { padding: 12px; }
+  .cp-stat strong { font-size: 1.2rem; }
+  .cp-info { align-items: stretch; gap: 12px; }
+  .cp-info > div { min-width: 0; flex: 1 1 130px; }
+  .cp-filters .field { flex: 1 1 130px; width: auto; }
+}
+@media print {
+  .cp-summary, .cp-info, .cp-filters { display: none !important; }
+}

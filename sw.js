@@ -6,7 +6,7 @@
    ========================================================================= */
 'use strict';
 
-const CACHE = 'amirix-v54-customer-profile-needs';
+const CACHE = 'amirix-v55-monthly-production';
 
 const PRECACHE = [
   './',
@@ -17,6 +17,7 @@ const PRECACHE = [
   './js/customer-profiles.js',
   './css/print.css',
   './css/monthly-loading.css',
+  './css/monthly-production.css',
   './assets/fonts/cairo-arabic.woff2',
   './assets/fonts/cairo-latin.woff2',
   './assets/fonts/cairo-latin-ext.woff2',
@@ -36,6 +37,7 @@ const PRECACHE = [
   './js/issuedocs.js',
   './js/reservations.js',
   './js/daily-production.js',
+  './js/monthly-production.js',
   './js/reservations-print.js',
   './js/reports.js',
   './js/backup.js',

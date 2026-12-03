@@ -1682,12 +1682,21 @@ body.modal-open { overflow: hidden; }
 .cp-info {
   display: flex;
   align-items: center;
-  gap: 18px;
+  justify-content: space-between;
+  gap: 16px;
   flex-wrap: wrap;
   margin-bottom: 14px;
+  padding: 18px 20px;
 }
+.cp-info-main { display:flex; flex-direction:column; gap:6px; min-width:0; }
+.cp-customer-name { color:var(--text); font-size:1.35rem; font-weight:800; overflow-wrap:anywhere; }
 .cp-info > div { display: flex; flex-direction: column; gap: 5px; min-width: 150px; }
 .cp-info > div:first-child { min-width: 190px; }
+.cp-contact-card { margin-bottom:14px; }
+.cp-needs-card { border-color:var(--line); }
+.cp-needs-card .card-head-row { align-items:center; }
+.cp-needs-card .data-table th, .cp-needs-card .data-table td { white-space:nowrap; }
+.cp-needs-card .data-table td strong { color:var(--text); font-weight:800; }
 .cp-filters { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
 .cp-filters .field { width: min(190px, 100%); margin: 0; }
 .cp-filters .field input { width: 100%; }

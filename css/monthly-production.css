@@ -54,7 +54,8 @@
   .mp-print-summary b { font-size:9pt; }
   .mp-print-summary strong { font-size:13pt; }
   .mp-print-summary span { font-size:8pt; }
-  .mp-print-section { margin:0 0 5mm; break-inside:avoid; page-break-inside:avoid; }
+  .mp-print-section { margin:0 0 5mm; break-inside:auto; page-break-inside:auto; }
+  .mp-print-section h3 { break-after:avoid; page-break-after:avoid; }
   .mp-print-section h3 { font-size:11pt; margin:0 0 2mm; padding:2mm; border:1px solid #777; }
   .mp-print-section table { width:100%; border-collapse:collapse; table-layout:fixed; font-size:9pt; }
   .mp-print-section th,.mp-print-section td { border:1px solid #777; padding:2.2mm 2mm; text-align:center; overflow-wrap:anywhere; }

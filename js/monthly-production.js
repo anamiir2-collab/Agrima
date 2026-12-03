@@ -154,12 +154,12 @@
         title:'تقرير الإنتاج الشهري',
         subtitle:['الفترة: '+periodLabel, 'نطاق الأكواد: من '+firstCode+' إلى '+lastCode, 'الشركة: '+App.companyName()],
         summary:['إجمالي الإنتاج: '+fmt(productionTons,3)+' طن ('+fmt(productionBales)+' بكرة)','إجمالي الصرف المعتمد: '+fmt(ton(shippedKg),3)+' طن ('+fmt(shippedBales)+' بكرة)','الفرق بين الإنتاج والصرف (الإنتاج − الصرف): '+fmt(closingTons,3)+' طن','المتبقي بعد الصرف: '+fmt(closingTons,3)+' طن'],
-        headers:['النوع','الصنف / العميل','المقاس / الجرام','عدد البكر','الوزن (طن)','ملاحظات'],
+        headers:['النوع','الصنف / العميل','الجرام / التفاصيل','عدد البكر','الوزن (كجم)','الوزن (طن)','ملاحظات'],
         rows:[
-          ...byProduct.map(x=>['إنتاج',x.quality,fmt(x.gsm)+' جرام',fmt(x.bales),fmt(ton(x.kg),3),fmt(x.rolls.size)+' رول']),
-          ...byCustomer.map(x=>['تحميل عميل',x.customer,'كل الجرامات والأصناف',fmt(x.bales),fmt(ton(x.kg),3),x.estimated?'وزن تقديري':'وزن فعلي'])
+          ...byProduct.map(x=>['إنتاج',x.quality,fmt(x.gsm)+' جرام',fmt(x.bales),fmt(x.kg,2),fmt(ton(x.kg),3),fmt(x.rolls.size)+' رول']),
+          ...byCustomer.map(x=>['تحميل عميل',x.customer,'كل الجرامات والأصناف',fmt(x.bales),fmt(x.kg,2),fmt(ton(x.kg),3),x.estimated?'وزن تقديري':'وزن فعلي'])
         ],
-        totalsRow:['الإجمالي','', '',fmt(productionBales)+' إنتاج / '+fmt(shippedBales)+' صرف',fmt(productionTons,3)+' / '+fmt(ton(shippedKg),3),'طن إنتاج / طن صرف']
+        totalsRow:['الإجمالي','', '',fmt(productionBales)+' إنتاج / '+fmt(shippedBales)+' صرف',fmt(productionKg,2)+' / '+fmt(shippedKg,2),fmt(productionTons,3)+' / '+fmt(ton(shippedKg),3),'طن إنتاج / طن صرف']
       };
     };
     const exportExcel = () => {

@@ -83,15 +83,15 @@
         Number(r.size) > 0 && Number(r.gram) > 0 && Number(r.weight) > 0 && r.quality).forEach(r => {
           const quality = App.productFamily(r.quality || '') || String(r.quality || '');
           const gsm = Number(r.gram) || 0, size = Number(r.size) || 0, kg = Number(r.weight) || 0;
-          const k = key(quality, gsm, size);
-          if (!productionMap.has(k)) productionMap.set(k, {quality,gsm,size,kg:0,bales:0,rolls:new Set()});
+          const k = key(quality, gsm);
+          if (!productionMap.has(k)) productionMap.set(k, {quality,gsm,kg:0,bales:0,rolls:new Set()});
           const x = productionMap.get(k);
           x.kg += kg; x.bales++; x.rolls.add(String(r.rollNo));
           productionKg += kg; productionBales++;
         });
       const productionTons = ton(productionKg);
       const productionRollCount = selectedRolls.length;
-      const byProduct = [...productionMap.values()].sort((a,b)=>a.quality.localeCompare(b.quality,'ar')||a.gsm-b.gsm||a.size-b.size);
+      const byProduct = [...productionMap.values()].sort((a,b)=>a.quality.localeCompare(b.quality,'ar')||a.gsm-b.gsm);
       const vouchers = typeof App.collectIssueDocs === 'function'
         ? App.collectIssueDocs(App.state.transactions || [])
         : [];
@@ -123,7 +123,7 @@
           });
         });
       const byCustomer = [...shippedMap.values()].sort((a,b)=>a.customer.localeCompare(b.customer,'ar'));
-      const prodRows = byProduct.map(x=>[x.quality,fmt(x.size),fmt(x.gsm),fmt(x.bales),fmt(x.kg,2),fmt(ton(x.kg),3),fmt(x.rolls.size)]);
+      const prodRows = byProduct.map(x=>[x.quality,fmt(x.gsm),fmt(x.bales),fmt(x.kg,2),fmt(ton(x.kg),3),fmt(x.rolls.size)]);
       const shipRows = byCustomer.map(x=>[x.customer,fmt(x.bales),fmt(x.kg,2),fmt(ton(x.kg),3),x.estimated?'تقديري':'فعلي']);
       const closingTons = round(productionTons - ton(shippedKg));
       const periodLabel = UI.fmtDate(from) + ' — ' + UI.fmtDate(to);
@@ -136,11 +136,11 @@
           <div class="mp-stat"><span>نسبة الصرف إلى الإنتاج</span><strong>${productionTons>0?fmt((ton(shippedKg)/productionTons)*100,1):'0'}%</strong><em>على أساس الأوزان المسجلة</em></div>
         </div>
         <div class="card mp-section">
-          <div class="mp-section-head"><h3>الإنتاج حسب الصنف والمقاس والجرام</h3><span>${esc(periodLabel)}</span></div>
+          <div class="mp-section-head"><h3>الإنتاج حسب الصنف والجرام</h3><span>${esc(periodLabel)}</span></div>
           <div class="mp-code-range"><div><span>أول كود في الفترة</span><strong>${esc(firstCode)}</strong></div><div><span>آخر كود في الفترة</span><strong>${esc(lastCode)}</strong></div><p>من كود ${esc(firstCode)} إلى كود ${esc(lastCode)}</p></div>
-          <div class="table-wrap"><table><thead><tr><th>الصنف</th><th>المقاس</th><th>الجرام</th><th>عدد البكر</th><th>الوزن (كجم)</th><th>الإنتاج (طن)</th><th>عدد الرولات</th></tr></thead>
-          <tbody>${prodRows.length?prodRows.map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="7" class="muted">لا توجد بكر مسجلة في إدارة الرولات خلال الفترة المحددة</td></tr>'}</tbody>
-          <tfoot><tr><th colspan="3">الإجمالي</th><th>${fmt(productionBales)}</th><th>${fmt(productionKg,2)}</th><th>${fmt(productionTons,3)}</th><th>${fmt(productionRollCount)}</th></tr></tfoot></table></div>
+          <div class="table-wrap"><table><thead><tr><th>الصنف</th><th>الجرام</th><th>عدد البكر</th><th>الوزن (كجم)</th><th>الإنتاج (طن)</th><th>عدد الرولات</th></tr></thead>
+          <tbody>${prodRows.length?prodRows.map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="6" class="muted">لا توجد بكر مسجلة في إدارة الرولات خلال الفترة المحددة</td></tr>'}</tbody>
+          <tfoot><tr><th colspan="2">الإجمالي</th><th>${fmt(productionBales)}</th><th>${fmt(productionKg,2)}</th><th>${fmt(productionTons,3)}</th><th>${fmt(productionRollCount)}</th></tr></tfoot></table></div>
         </div>
         <div class="card mp-section">
           <div class="mp-section-head"><h3>تحميلات العملاء</h3><span>إجمالي تحميل كل عميل خلال الفترة — جميع الجرامات والأصناف مجمعة</span></div>
@@ -156,7 +156,7 @@
         summary:['إجمالي الإنتاج: '+fmt(productionTons,3)+' طن ('+fmt(productionBales)+' بكرة)','إجمالي الصرف المعتمد: '+fmt(ton(shippedKg),3)+' طن ('+fmt(shippedBales)+' بكرة)','الفرق بين الإنتاج والصرف (الإنتاج − الصرف): '+fmt(closingTons,3)+' طن','المتبقي بعد الصرف: '+fmt(closingTons,3)+' طن'],
         headers:['النوع','الصنف / العميل','المقاس / الجرام','عدد البكر','الوزن (طن)','ملاحظات'],
         rows:[
-          ...byProduct.map(x=>['إنتاج',x.quality,fmt(x.size)+' / '+fmt(x.gsm),fmt(x.bales),fmt(ton(x.kg),3),fmt(x.rolls.size)+' رول']),
+          ...byProduct.map(x=>['إنتاج',x.quality,fmt(x.gsm)+' جرام',fmt(x.bales),fmt(ton(x.kg),3),fmt(x.rolls.size)+' رول']),
           ...byCustomer.map(x=>['تحميل عميل',x.customer,'كل الجرامات والأصناف',fmt(x.bales),fmt(ton(x.kg),3),x.estimated?'وزن تقديري':'وزن فعلي'])
         ],
         totalsRow:['الإجمالي','', '',fmt(productionBales)+' إنتاج / '+fmt(shippedBales)+' صرف',fmt(productionTons,3)+' / '+fmt(ton(shippedKg),3),'طن إنتاج / طن صرف']

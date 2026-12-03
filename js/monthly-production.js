@@ -186,7 +186,6 @@
         totalsRow:['الإجمالي','', '',fmt(productionBales)+' إنتاج / '+fmt(shippedBales)+' صرف',fmt(productionKg,2)+' / '+fmt(shippedKg,2),fmt(productionTons,3)+' / '+fmt(ton(shippedKg),3),'طن إنتاج / طن صرف']
       };
       const prodPrintRows = byProduct.map(x=>'<tr><td>'+esc(x.quality)+'</td><td>'+fmt(x.gsm)+'</td><td>'+fmt(x.bales)+'</td><td>'+fmt(x.kg,2)+'</td><td>'+fmt(ton(x.kg),3)+'</td><td>'+fmt(x.rolls.size)+'</td></tr>').join('');
-      const issuePrintRows = byCustomer.map(x=>'<tr><td>'+esc(x.customer)+'</td><td>'+fmt(x.bales)+'</td><td>'+fmt(x.kg,2)+'</td><td>'+fmt(ton(x.kg),3)+'</td><td>'+(x.estimated?'تقديري':'فعلي')+'</td></tr>').join('');
       lastPrintHtml = `
         <div class="mp-print-page mp-print-production">
           <header class="mp-print-head">
@@ -200,7 +199,7 @@
           </div>
           <section class="mp-print-section">
             <h3>بيان الإنتاج حسب الصنف والجرام</h3>
-            <table>
+            <table class="mp-print-data-table mp-print-production-table">
               <thead><tr><th>الصنف / العميل</th><th>الجرام</th><th>عدد البكر</th><th>الوزن (كجم)</th><th>الوزن (طن)</th><th>عدد الرولات</th></tr></thead>
               <tbody>${prodPrintRows||'<tr><td colspan="6">لا توجد بيانات إنتاج خلال الفترة</td></tr>'}</tbody>
               <tfoot><tr><th colspan="2">إجمالي الإنتاج</th><th>${fmt(productionBales)}</th><th>${fmt(productionKg,2)}</th><th>${fmt(productionTons,3)}</th><th>${fmt(productionRollCount)}</th></tr></tfoot>
@@ -216,13 +215,13 @@
             <div>الفترة: ${esc(periodLabel)}</div>
           </header>
           <div class="mp-print-summary mp-print-summary-sales">
-            <div><b>إجمالي الصرف الفعلي المعتمد</b><strong>${fmt(ton(shippedKg),3)} طن</strong><span>${fmt(shippedBales)} بكرة</span></div>
-            <div><b>إجمالي الوزن</b><strong>${fmt(shippedKg,2)} كجم</strong><span>من أذون الصرف المعتمدة فقط</span></div>
+            <div><b>عدد البكر المباعة</b><strong>${fmt(shippedBales)}</strong><span>بكرة</span></div>
+            <div><b>إجمالي الوزن</b><strong>${fmt(ton(shippedKg),3)} طن</strong><span>${fmt(shippedKg,2)} كجم</span></div>
           </div>
           <section class="mp-print-section">
             <h3>بيان المبيعات حسب العميل</h3>
-            <table>
-              <thead><tr><th>العميل</th><th>عدد البكر المصروفة</th><th>الوزن (كجم)</th><th>الوزن (طن)</th></tr></thead>
+            <table class="mp-print-data-table mp-print-sales-table">
+              <thead><tr><th>العميل</th><th>عدد البكر</th><th>الوزن (كجم)</th><th>الوزن (طن)</th></tr></thead>
               <tbody>${byCustomer.map(x=>'<tr><td>'+esc(x.customer)+'</td><td>'+fmt(x.bales)+'</td><td>'+fmt(x.kg,2)+'</td><td>'+fmt(ton(x.kg),3)+'</td></tr>').join('')||'<tr><td colspan="4">لا توجد أذون صرف معتمدة خلال الفترة</td></tr>'}</tbody>
               <tfoot><tr><th>إجمالي الصرف</th><th>${fmt(shippedBales)}</th><th>${fmt(shippedKg,2)}</th><th>${fmt(ton(shippedKg),3)}</th></tr></tfoot>
             </table>

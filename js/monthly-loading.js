@@ -27,13 +27,9 @@
   const tons = (kg) => num(kg) / 1000;
 
   function productOptions() {
-    const options = ['تست لينر معالج', 'توب لاينر'];
-    (App.state.products || []).forEach((item) => {
-      const name = String(item.quality || '').trim();
-      if (!name) return;
-      const family = App.productFamily ? App.productFamily(name) : name;
-      if (!options.some((x) => clean(x) === clean(family))) options.push(family);
-    });
+    const options = App.productFamilies ? App.productFamilies() : [];
+    const current = currentPlan && currentPlan();
+    if (current && current.product && !options.some((x) => clean(x) === clean(current.product))) options.push(current.product);
     return options;
   }
 

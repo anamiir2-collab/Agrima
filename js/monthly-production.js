@@ -148,7 +148,7 @@
       });
       const byCustomer = [...shippedMap.values()].sort((a,b)=>a.customer.localeCompare(b.customer,'ar'));
       const prodRows = byProduct.map(x=>[x.quality,fmt(x.gsm),fmt(x.bales),fmt(x.kg,2),fmt(ton(x.kg),3),fmt(x.rolls.size)]);
-      const shipRows = byCustomer.map(x=>[x.customer,fmt(x.bales),fmt(x.kg,2),fmt(ton(x.kg),3),x.missingWeight?'غير مسجل بالكامل':'فعلي مسجل']);
+      const shipRows = byCustomer.map(x=>[x.customer,fmt(x.bales),fmt(x.kg,2),fmt(ton(x.kg),3)]);
       const closingTons = round(productionTons - ton(shippedKg));
       const periodLabel = UI.fmtDate(from) + ' — ' + UI.fmtDate(to);
       const firstCode = fromCodeInput.value || '—', lastCode = toCodeInput.value || '—';
@@ -168,9 +168,9 @@
         </div>
         <div class="card mp-section">
           <div class="mp-section-head"><h3>الصرف حسب العميل</h3><span>إجمالي الصرف الفعلي المعتمد لكل عميل خلال الفترة — جميع الجرامات والأصناف مجمعة</span></div>
-          <div class="table-wrap"><table><thead><tr><th>العميل</th><th>عدد البكر المحمّلة</th><th>الوزن (كجم)</th><th>الوزن (طن)</th><th>حالة الوزن</th></tr></thead>
-          <tbody>${shipRows.length?shipRows.map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="5" class="muted">لا توجد أذون صرف معتمدة خلال الفترة</td></tr>'}</tbody>
-          <tfoot><tr><th>الإجمالي</th><th>${fmt(shippedBales)}</th><th>${fmt(shippedKg,2)}</th><th>${fmt(ton(shippedKg),3)}</th><th></th></tr></tfoot></table></div>
+          <div class="table-wrap"><table><thead><tr><th>العميل</th><th>عدد البكر المحمّلة</th><th>الوزن (كجم)</th><th>الوزن (طن)</th></tr></thead>
+          <tbody>${shipRows.length?shipRows.map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="4" class="muted">لا توجد أذون صرف معتمدة خلال الفترة</td></tr>'}</tbody>
+          <tfoot><tr><th>الإجمالي</th><th>${fmt(shippedBales)}</th><th>${fmt(shippedKg,2)}</th><th>${fmt(ton(shippedKg),3)}</th></tr></tfoot></table></div>
         </div>
         ${missingWeightLines?'<p class="mp-note">تنبيه: '+fmt(missingWeightLines)+' سطر صرف لا يحتوي على وزن فعلي مسجل؛ تم استبعاده من إجمالي الوزن دون تقدير.</p>':''}
         <p class="mp-footnote">الإنتاج محسوب مباشرة من البكر المسجلة في إدارة الرولات خلال الفترة ونطاق الأكواد المحددين. الصرف من أذون الصرف المعتمدة فقط.</p>`;
@@ -222,9 +222,9 @@
           <section class="mp-print-section">
             <h3>بيان المبيعات حسب العميل</h3>
             <table>
-              <thead><tr><th>العميل</th><th>عدد البكر المصروفة</th><th>الوزن (كجم)</th><th>الوزن (طن)</th><th>حالة الوزن</th></tr></thead>
-              <tbody>${byCustomer.map(x=>'<tr><td>'+esc(x.customer)+'</td><td>'+fmt(x.bales)+'</td><td>'+fmt(x.kg,2)+'</td><td>'+fmt(ton(x.kg),3)+'</td><td>'+(x.missingWeight?'غير مسجل بالكامل':'وزن فعلي مسجل')+'</td></tr>').join('')||'<tr><td colspan="5">لا توجد أذون صرف معتمدة خلال الفترة</td></tr>'}</tbody>
-              <tfoot><tr><th>إجمالي الصرف</th><th>${fmt(shippedBales)}</th><th>${fmt(shippedKg,2)}</th><th>${fmt(ton(shippedKg),3)}</th><th></th></tr></tfoot>
+              <thead><tr><th>العميل</th><th>عدد البكر المصروفة</th><th>الوزن (كجم)</th><th>الوزن (طن)</th></tr></thead>
+              <tbody>${byCustomer.map(x=>'<tr><td>'+esc(x.customer)+'</td><td>'+fmt(x.bales)+'</td><td>'+fmt(x.kg,2)+'</td><td>'+fmt(ton(x.kg),3)+'</td><td>'+(x.missingWeight?'غير مسجل بالكامل':'وزن فعلي مسجل')+'</td></tr>').join('')||'<tr><td colspan="4">لا توجد أذون صرف معتمدة خلال الفترة</td></tr>'}</tbody>
+              <tfoot><tr><th>إجمالي الصرف</th><th>${fmt(shippedBales)}</th><th>${fmt(shippedKg,2)}</th><th>${fmt(ton(shippedKg),3)}</th></tr></tfoot>
             </table>
           </section>
           ${missingWeightLines?'<p class="mp-print-note">تنبيه: '+fmt(missingWeightLines)+' سطر صرف لا يحتوي على وزن فعلي مسجل؛ تم استبعاده من إجمالي الوزن دون تقدير.</p>':''}

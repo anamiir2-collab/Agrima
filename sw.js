@@ -6,7 +6,7 @@
    ========================================================================= */
 'use strict';
 
-const CACHE = 'amirix-v50-langfix';
+const CACHE = 'amirix-v51-customer-profile';
 
 const PRECACHE = [
   './',
@@ -14,6 +14,7 @@ const PRECACHE = [
   './manifest.json',
   './assets/icons/amirix-mark.svg',
   './css/style.css',
+  './js/customer-profiles.js',
   './css/print.css',
   './css/monthly-loading.css',
   './assets/fonts/cairo-arabic.woff2',

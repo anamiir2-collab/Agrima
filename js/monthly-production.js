@@ -97,31 +97,54 @@
         : [];
       const shippedMap = new Map();
       let shippedKg = 0, shippedBales = 0, estimatedLines = 0;
-      vouchers.filter(v => v.status === 'approved' && String(v.date || '') >= from && String(v.date || '') <= to)
-        .forEach(v => {
-          const lines = (v.lines || []).filter(l => (Number(l.qty) || 0) > 0);
-          const raw = lines.map(l => {
-            const exact = l.weightKg != null && Number.isFinite(Number(l.weightKg));
-            const kg = exact ? Number(l.weightKg) : global.CALC.productWeight(l.size, l.qty, App.state.settings.weightFactor);
-            return { line:l, kg:Math.max(0, kg), exact };
+      const addShipped = (customerName, qtyValue, weightValue, estimated) => {
+        const qty = Math.max(0, Number(qtyValue) || 0);
+        const kg = Math.max(0, Number(weightValue) || 0);
+        if (!qty && !kg) return;
+        const customer = App.canonicalCustomer(customerName || '') || customerName || 'غير محدد';
+        const k = key(customer);
+        if (!shippedMap.has(k)) shippedMap.set(k,{customer,bales:0,kg:0,estimated:false});
+        const row = shippedMap.get(k);
+        row.bales += qty; row.kg += kg; row.estimated = row.estimated || !!estimated;
+        shippedKg += kg; shippedBales += qty;
+      };
+      vouchers.filter(v => v.status === 'approved').forEach(v => {
+        const customer = App.canonicalCustomer(v.customer || '') || v.customer || 'غير محدد';
+        if (v.kind === 'derived' && Array.isArray(v.rows) && v.rows.length) {
+          /* Legacy/imported vouchers can merge the same permit number across
+             several dates. Filter their original movement rows BEFORE totals. */
+          v.rows.filter(r => {
+            const d = String(r.date || '').slice(0,10);
+            return d >= from && d <= to && !r.void && (Number(r.outQty) || 0) > 0;
+          }).forEach(r => {
+            const qty = Number(r.outQty) || 0;
+            const exact = r.weight != null && r.weight !== '' && Number.isFinite(Number(r.weight));
+            const kg = exact ? Number(r.weight) : global.CALC.productWeight(r.size, qty, App.state.settings.weightFactor);
+            if (!exact) estimatedLines++;
+            addShipped(customer, qty, kg, !exact);
           });
-          const rawTotal = raw.reduce((sum,x)=>sum+x.kg,0);
-          const snapshotTotal = v.totalWeightKg != null && Number.isFinite(Number(v.totalWeightKg))
-            ? Number(v.totalWeightKg) : null;
-          const factor = snapshotTotal != null && rawTotal > 0 ? snapshotTotal / rawTotal : 1;
-          raw.forEach(x => {
-            const line = x.line, kg = x.kg * factor, qty = Number(line.qty) || 0;
-            if (!x.exact && snapshotTotal == null) estimatedLines++;
-            const quality = App.productFamily(line.quality || '');
-            const gsm = Number(line.gsm) || 0;
-            const customer = App.canonicalCustomer(v.customer || '') || 'غير محدد';
-            const k = key(customer);
-            if (!shippedMap.has(k)) shippedMap.set(k,{customer,bales:0,kg:0,estimated:false});
-            const row = shippedMap.get(k);
-            row.bales += qty; row.kg += kg; row.estimated = row.estimated || (!x.exact && snapshotTotal == null);
-            shippedKg += kg; shippedBales += qty;
-          });
+          return;
+        }
+        /* Native approved permit: its own date and approved snapshot define
+           the reporting period and total. Scale detail rows only to reconcile
+           the approved document total, never across different dates. */
+        const permitDate = String(v.date || '').slice(0,10);
+        if (permitDate < from || permitDate > to) return;
+        const lines = (v.lines || []).filter(l => (Number(l.qty) || 0) > 0);
+        const raw = lines.map(l => {
+          const exact = l.weightKg != null && Number.isFinite(Number(l.weightKg));
+          const kg = exact ? Number(l.weightKg) : global.CALC.productWeight(l.size, l.qty, App.state.settings.weightFactor);
+          return {line:l,kg:Math.max(0,kg),exact};
         });
+        const rawTotal = raw.reduce((sum,x)=>sum+x.kg,0);
+        const snapshotTotal = v.totalWeightKg != null && Number.isFinite(Number(v.totalWeightKg))
+          ? Number(v.totalWeightKg) : null;
+        const factor = snapshotTotal != null && rawTotal > 0 ? snapshotTotal / rawTotal : 1;
+        raw.forEach(x => {
+          if (!x.exact && snapshotTotal == null) estimatedLines++;
+          addShipped(customer, Number(x.line.qty)||0, x.kg*factor, !x.exact && snapshotTotal == null);
+        });
+      });
       const byCustomer = [...shippedMap.values()].sort((a,b)=>a.customer.localeCompare(b.customer,'ar'));
       const prodRows = byProduct.map(x=>[x.quality,fmt(x.gsm),fmt(x.bales),fmt(x.kg,2),fmt(ton(x.kg),3),fmt(x.rolls.size)]);
       const shipRows = byCustomer.map(x=>[x.customer,fmt(x.bales),fmt(x.kg,2),fmt(ton(x.kg),3),x.estimated?'تقديري':'فعلي']);

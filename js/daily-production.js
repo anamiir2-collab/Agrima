@@ -164,11 +164,9 @@
         lines.innerHTML=`<div class="dp-table-wrap"><table class="dp-table"><thead><tr><th>المقاس</th><th>الجرام</th><th>عدد البكر الفعلي</th><th>الوزن (كجم)</th><th>إجراء</th></tr></thead><tbody>${rows.map((x,i)=>`<tr data-line="${i}">
           <td><input class="dp-line-size" type="number" min="0.01" step="any" value="${esc(x.size||'')}" placeholder="المقاس"> ${x.manual?'<span class="dp-src-badge dp-src-manual">يدوي</span>':'<span class="dp-src-badge dp-src-auto">تلقائي</span>'}</td>
           <td>${fmt(x.gsm||0)}</td>
-          <td><strong>${fmt(x.count||0)}</strong></td>
-          <td>${fmt(x.weightKg||0,2)}</td>
-          <td><button type="button" class="btn btn-danger btn-sm dp-line-remove">حذف</button></td>
+          <td><strong data-count="${Number(x.count)||0}">${fmt(x.count||0)}</strong></td>
+          <td data-weight="${Number(x.weightKg)||0}">${fmt(x.weightKg||0,2)}</td>
         </tr>`).join('')}</tbody></table></div>
-        <div class="form-actions"><button type="button" class="btn btn-ghost btn-sm" id="dp-add-line">+ إضافة مقاس وعدد بكر يدويًا</button></div>
         <p class="muted small">الأعداد والأوزان المعروضة مأخوذة من البكر المسجلة فعليًا في الرولات خلال الفترة المحددة. لا تدخل الحجوزات أو البكر غير المسجلة ضمن الإنتاج.</p>`;
         lines.dataset.rows=JSON.stringify(rows);
         updateCount();
@@ -179,8 +177,8 @@
           gsm:Number(host.querySelector('#dp-gsm').value),
           size:Number(tr.querySelector('.dp-line-size').value)||0,
           customer:'',
-          count:Number(tr.querySelector('.dp-line-count')?.value)||0,
-          weightKg:Number(tr.querySelector('.dp-line-weight')?.value)||0,
+          count:Number(tr.querySelector('[data-count]')?.dataset.count)||0,
+          weightKg:Number(tr.querySelector('[data-weight]')?.dataset.weight)||0,
           manual:false
         }));
       };

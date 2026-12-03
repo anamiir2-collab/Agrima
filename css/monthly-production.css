@@ -39,31 +39,35 @@
 @media(max-width:700px){.dpc-filter .field{min-width:145px;flex:1}.dpc-diff-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 
-/* Monthly production: dedicated full-width landscape print layout */
-@page mp-wide { size: A4 landscape; margin: 8mm; }
+/* Monthly production: separate A4 portrait print reports */
+@page mp-portrait { size: A4 portrait; margin: 10mm 10mm 16mm; }
 @media print {
   body.mp-printing > *:not(#mp-print-root):not(script):not(style) { display:none !important; }
   body.mp-printing #mp-print-root { display:block !important; width:100% !important; }
-  .mp-print-page { page:mp-wide; position:relative; box-sizing:border-box; width:100%; color:#000; background:#fff; font-family:Arial,sans-serif; direction:rtl; }
-  .mp-print-head { text-align:center; margin:0 0 5mm; }
-  .mp-print-head h1 { font-size:15pt; margin:0 0 2mm; }
-  .mp-print-head h2 { font-size:13pt; margin:0 0 2mm; }
+  #mp-print-root { direction:rtl; color:#000 !important; background:#fff !important; }
+  .mp-print-page {
+    page:mp-portrait; position:relative; box-sizing:border-box; width:100%;
+    color:#000 !important; background:#fff !important; font-family:Arial,sans-serif; direction:rtl;
+    break-inside:auto; page-break-inside:auto; padding-bottom:12mm;
+  }
+  .mp-print-page + .mp-print-page { break-before:page; page-break-before:always; }
+  .mp-print-head { text-align:center; margin:0 0 6mm; padding-bottom:3mm; border-bottom:1px solid #555; }
+  .mp-print-head h1 { font-size:16pt; margin:0 0 2mm; font-weight:700; }
+  .mp-print-head h2 { font-size:13pt; margin:0 0 2mm; font-weight:700; }
   .mp-print-head div { font-size:9pt; }
-  .mp-print-summary { display:grid; grid-template-columns:repeat(3,1fr); gap:4mm; margin:0 0 5mm; }
-  .mp-print-summary>div { border:1px solid #555; padding:3mm; text-align:center; display:flex; flex-direction:column; gap:1.5mm; }
+  .mp-print-summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:3mm; margin:0 0 5mm; }
+  .mp-print-summary>div { border:1px solid #777; padding:3mm; text-align:center; display:flex; flex-direction:column; gap:1.5mm; }
   .mp-print-summary b { font-size:9pt; }
   .mp-print-summary strong { font-size:13pt; }
   .mp-print-summary span { font-size:8pt; }
-  .mp-print-section { margin:0 0 5mm; break-inside:auto; page-break-inside:auto; }
-  .mp-print-section h3 { break-after:avoid; page-break-after:avoid; }
-  .mp-print-section h3 { font-size:11pt; margin:0 0 2mm; padding:2mm; border:1px solid #777; }
+  .mp-print-section { margin:0; break-inside:auto; page-break-inside:auto; }
+  .mp-print-section h3 { font-size:11pt; margin:0 0 3mm; padding:2.5mm; border:1px solid #777; text-align:right; break-after:avoid; page-break-after:avoid; }
   .mp-print-section table { width:100%; border-collapse:collapse; table-layout:fixed; font-size:9pt; }
-  .mp-print-section th,.mp-print-section td { border:1px solid #777; padding:2.2mm 2mm; text-align:center; overflow-wrap:anywhere; }
+  .mp-print-section th,.mp-print-section td { border:1px solid #777; padding:2.5mm 1.8mm; text-align:center; overflow-wrap:anywhere; color:#000 !important; background:#fff !important; }
   .mp-print-section thead { display:table-header-group; }
   .mp-print-section tfoot { display:table-row-group; font-weight:bold; }
   .mp-print-section tr { break-inside:avoid; page-break-inside:avoid; }
-  .mp-print-note { font-size:8pt; }
-  .mp-print-footer { position:fixed; bottom:0; left:0; right:0; border-top:.25mm solid #555; padding-top:2mm; text-align:center; direction:ltr; font:7pt Arial,sans-serif; }
-  .mp-print-page { padding-bottom:10mm; }
+  .mp-print-note,.mp-print-footnote { font-size:8pt; margin:4mm 0; }
+  .mp-print-footer { position:fixed; bottom:0; left:0; right:0; border-top:.25mm solid #555; padding-top:2mm; text-align:center; direction:ltr; font:7pt Arial,sans-serif; color:#000; background:#fff; }
 }
 @media screen { #mp-print-root { display:none; } }

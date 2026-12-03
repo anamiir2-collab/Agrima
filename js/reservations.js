@@ -990,7 +990,7 @@
       row.className = 'resv-item-row' + (locked ? ' resv-item-locked' : '');
       row.innerHTML = `
         <label class="field"><span>${ar() ? 'الصنف' : 'Product'} *</span>
-          <select class="ri-quality">${families.map((f) => `<option value="${esc(f)}" ${d.quality === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
+          <select class="ri-quality">${families.map((f) => `<option value="${esc(App.productStorageName(f))}" ${App.productStorageName(d.quality) === App.productStorageName(f) ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
         <label class="field"><span>${t('gsm')} *</span>
           <input class="ri-gsm" type="number" min="1" step="any" list="rf-gsm-list" placeholder="125" value="${esc(d.gsm == null ? '' : d.gsm)}"></label>
         <label class="field"><span>${ar() ? 'المقاس' : 'Size'} *</span>

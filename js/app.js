@@ -897,6 +897,7 @@
           ${opts.hideAdd ? '' : `<button class="btn btn-primary" id="btn-add-tx">+ ${esc(opts.addLabel || (lang ? 'حركة جديدة' : 'New movement'))}</button>`}
           <button class="btn btn-ghost" id="btn-exp-tx">${t('exportExcel')}</button>
           ${opts.daily ? `<button class="btn btn-ghost" id="btn-production-view" type="button">${lang ? (opts.dailyKind === 'out' ? 'عرض سجل الصرف بالكامل' : 'عرض السجل بالكامل') : 'Show full log'}</button><button class="btn btn-primary" id="btn-print-production">🖨 ${lang ? (opts.dailyKind === 'out' ? 'طباعة حركات اليوم' : 'طباعة سجل اليوم') : 'Print selected day'}</button>` : ''}
+          ${opts.dailyKind === 'out' ? `<button class="btn btn-ghost" id="btn-monthly-out" type="button">${lang ? 'تقرير الصرف الشهري' : 'Monthly issue report'}</button>` : ''}
         </div></div>
       ${opts.daily ? `<div class="card" id="production-date-panel" style="padding:14px;margin-bottom:12px">
         <div style="text-align:center;font-weight:700;margin-bottom:10px">${lang ? (opts.dailyKind === 'out' ? 'تاريخ حركات الصرف' : 'تاريخ سجل الإنتاج') : (opts.dailyKind === 'out' ? 'Withdrawal date' : 'Production date')}</div>
@@ -1157,6 +1158,9 @@
       global.EXCEL.exportTransactions(filteredRows);
       toast(lang ? 'تم تنزيل ملف الإكسل' : 'Excel downloaded', 'ok');
     });
+    if (opts.dailyKind === 'out') {
+      host.querySelector('#btn-monthly-out').addEventListener('click', () => navigate('outlog-monthly'));
+    }
     if (opts.daily) {
       const dateInput = host.querySelector('#prod-date');
       const weekday = host.querySelector('#prod-weekday');

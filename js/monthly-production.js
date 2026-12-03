@@ -188,24 +188,44 @@
       const prodPrintRows = byProduct.map(x=>'<tr><td>'+esc(x.quality)+'</td><td>'+fmt(x.gsm)+'</td><td>'+fmt(x.bales)+'</td><td>'+fmt(x.kg,2)+'</td><td>'+fmt(ton(x.kg),3)+'</td><td>'+fmt(x.rolls.size)+'</td></tr>').join('');
       const issuePrintRows = byCustomer.map(x=>'<tr><td>'+esc(x.customer)+'</td><td>'+fmt(x.bales)+'</td><td>'+fmt(x.kg,2)+'</td><td>'+fmt(ton(x.kg),3)+'</td><td>'+(x.estimated?'تقديري':'فعلي')+'</td></tr>').join('');
       lastPrintHtml = `
-        <div class="mp-print-page">
-          <header class="mp-print-head"><h1>${esc(App.companyName())}</h1><h2>تقرير الإنتاج الشهري</h2>
-            <div>${esc(periodLabel)} — من كود ${esc(firstCode)} إلى كود ${esc(lastCode)}</div>
+        <div class="mp-print-page mp-print-production">
+          <header class="mp-print-head">
+            <h1>${esc(App.companyName())}</h1>
+            <h2>تقرير الإنتاج الشهري</h2>
+            <div>الفترة: ${esc(periodLabel)} — من كود ${esc(firstCode)} إلى كود ${esc(lastCode)}</div>
           </header>
-          <div class="mp-print-summary">
+          <div class="mp-print-summary mp-print-summary-production">
             <div><b>إجمالي الإنتاج</b><strong>${fmt(productionTons,3)} طن</strong><span>${fmt(productionBales)} بكرة</span></div>
-            <div><b>إجمالي الصرف المعتمد</b><strong>${fmt(ton(shippedKg),3)} طن</strong><span>${fmt(shippedBales)} بكرة</span></div>
-            <div><b>الفرق بين الإنتاج والصرف</b><strong>${fmt(closingTons,3)} طن</strong><span>الإنتاج − الصرف</span></div>
+            <div><b>عدد الرولات</b><strong>${fmt(productionRollCount)}</strong><span>رول خلال الفترة</span></div>
           </div>
-          <section class="mp-print-section"><h3>أولاً: الإنتاج حسب الصنف والجرام</h3>
-            <table><thead><tr><th>الصنف</th><th>الجرام</th><th>عدد البكر</th><th>الوزن (كجم)</th><th>الوزن (طن)</th><th>عدد الرولات</th></tr></thead>
-            <tbody>${prodPrintRows||'<tr><td colspan="6">لا توجد بيانات إنتاج خلال الفترة</td></tr>'}</tbody>
-            <tfoot><tr><th colspan="2">إجمالي الإنتاج</th><th>${fmt(productionBales)}</th><th>${fmt(productionKg,2)}</th><th>${fmt(productionTons,3)}</th><th>${fmt(productionRollCount)}</th></tr></tfoot></table>
+          <section class="mp-print-section">
+            <h3>بيان الإنتاج حسب الصنف والجرام</h3>
+            <table>
+              <thead><tr><th>الصنف / العميل</th><th>الجرام</th><th>عدد البكر</th><th>الوزن (كجم)</th><th>الوزن (طن)</th><th>عدد الرولات</th></tr></thead>
+              <tbody>${prodPrintRows||'<tr><td colspan="6">لا توجد بيانات إنتاج خلال الفترة</td></tr>'}</tbody>
+              <tfoot><tr><th colspan="2">إجمالي الإنتاج</th><th>${fmt(productionBales)}</th><th>${fmt(productionKg,2)}</th><th>${fmt(productionTons,3)}</th><th>${fmt(productionRollCount)}</th></tr></tfoot>
+            </table>
           </section>
-          <section class="mp-print-section"><h3>ثانياً: الصرف الفعلي حسب العميل (أذون الصرف المعتمدة فقط)</h3>
-            <table><thead><tr><th>العميل</th><th>عدد البكر المصروفة</th><th>الوزن (كجم)</th><th>الوزن (طن)</th><th>مصدر الوزن</th></tr></thead>
-            <tbody>${issuePrintRows||'<tr><td colspan="5">لا توجد أذون صرف معتمدة خلال الفترة</td></tr>'}</tbody>
-            <tfoot><tr><th>إجمالي الصرف</th><th>${fmt(shippedBales)}</th><th>${fmt(shippedKg,2)}</th><th>${fmt(ton(shippedKg),3)}</th><th></th></tr></tfoot></table>
+          <p class="mp-print-footnote">تم استخراج بيانات الإنتاج من البكر المسجلة في إدارة الرولات خلال الفترة ونطاق الأكواد المحددين.</p>
+          <footer class="mp-print-footer">AMIRIX | Smart Paper Manufacturing ERP — All Rights Reserved © 2026</footer>
+        </div>
+        <div class="mp-print-page mp-print-sales">
+          <header class="mp-print-head">
+            <h1>${esc(App.companyName())}</h1>
+            <h2>تقرير الصرف (المبيعات) الشهري</h2>
+            <div>الفترة: ${esc(periodLabel)}</div>
+          </header>
+          <div class="mp-print-summary mp-print-summary-sales">
+            <div><b>إجمالي الصرف الفعلي المعتمد</b><strong>${fmt(ton(shippedKg),3)} طن</strong><span>${fmt(shippedBales)} بكرة</span></div>
+            <div><b>إجمالي الوزن</b><strong>${fmt(shippedKg,2)} كجم</strong><span>من أذون الصرف المعتمدة فقط</span></div>
+          </div>
+          <section class="mp-print-section">
+            <h3>بيان المبيعات حسب العميل</h3>
+            <table>
+              <thead><tr><th>العميل</th><th>عدد البكر المصروفة</th><th>الوزن (كجم)</th><th>الوزن (طن)</th><th>حالة الوزن</th></tr></thead>
+              <tbody>${byCustomer.map(x=>'<tr><td>'+esc(x.customer)+'</td><td>'+fmt(x.bales)+'</td><td>'+fmt(x.kg,2)+'</td><td>'+fmt(ton(x.kg),3)+'</td><td>'+(x.missingWeight?'غير مسجل بالكامل':'وزن فعلي مسجل')+'</td></tr>').join('')||'<tr><td colspan="5">لا توجد أذون صرف معتمدة خلال الفترة</td></tr>'}</tbody>
+              <tfoot><tr><th>إجمالي الصرف</th><th>${fmt(shippedBales)}</th><th>${fmt(shippedKg,2)}</th><th>${fmt(ton(shippedKg),3)}</th><th></th></tr></tfoot>
+            </table>
           </section>
           ${missingWeightLines?'<p class="mp-print-note">تنبيه: '+fmt(missingWeightLines)+' سطر صرف لا يحتوي على وزن فعلي مسجل؛ تم استبعاده من إجمالي الوزن دون تقدير.</p>':''}
           <footer class="mp-print-footer">AMIRIX | Smart Paper Manufacturing ERP — All Rights Reserved © 2026</footer>

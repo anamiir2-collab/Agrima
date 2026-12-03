@@ -162,7 +162,7 @@
         const direction=host.querySelector('#dp-size-sort')?.value||'asc';
         rows.sort((a,b)=>(Number(a.size)-Number(b.size))*(direction==='desc'?-1:1)||norm(a.customer).localeCompare(norm(b.customer),'ar'));
         lines.innerHTML=`<div class="dp-table-wrap"><table class="dp-table"><thead><tr><th>المقاس</th><th>الجرام</th><th>عدد البكر الفعلي</th><th>الوزن (كجم)</th><th>إجراء</th></tr></thead><tbody>${rows.map((x,i)=>`<tr data-line="${i}">
-          <td><strong>${fmt(x.size||0)}</strong></td>
+          <td data-size="${Number(x.size)||0}"><strong>${fmt(x.size||0)}</strong></td>
           <td>${fmt(x.gsm||0)}</td>
           <td><strong data-count="${Number(x.count)||0}">${fmt(x.count||0)}</strong></td>
           <td data-weight="${Number(x.weightKg)||0}">${fmt(x.weightKg||0,2)}</td>
@@ -175,7 +175,7 @@
         return [...lines.querySelectorAll('tbody tr')].map(tr=>({
           quality:host.querySelector('#dp-quality').value,
           gsm:Number(host.querySelector('#dp-gsm').value),
-          size:Number(tr.querySelector('.dp-line-size').value)||0,
+          size:Number(tr.querySelector('[data-size]')?.dataset.size)||0,
           customer:'',
           count:Number(tr.querySelector('[data-count]')?.dataset.count)||0,
           weightKg:Number(tr.querySelector('[data-weight]')?.dataset.weight)||0,

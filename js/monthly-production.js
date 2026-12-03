@@ -96,58 +96,59 @@
         ? App.collectIssueDocs(App.state.transactions || [])
         : [];
       const shippedMap = new Map();
-      let shippedKg = 0, shippedBales = 0, estimatedLines = 0;
-      const addShipped = (customerName, qtyValue, weightValue, estimated) => {
+      let shippedKg = 0, shippedBales = 0, missingWeightLines = 0;
+      const addShipped = (customerName, qtyValue, weightValue, missingWeight) => {
         const qty = Math.max(0, Number(qtyValue) || 0);
         const kg = Math.max(0, Number(weightValue) || 0);
         if (!qty && !kg) return;
         const customer = App.canonicalCustomer(customerName || '') || customerName || 'غير محدد';
         const k = key(customer);
-        if (!shippedMap.has(k)) shippedMap.set(k,{customer,bales:0,kg:0,estimated:false});
+        if (!shippedMap.has(k)) shippedMap.set(k,{customer,bales:0,kg:0,missingWeight:false});
         const row = shippedMap.get(k);
-        row.bales += qty; row.kg += kg; row.estimated = row.estimated || !!estimated;
+        row.bales += qty; row.kg += kg; row.missingWeight = row.missingWeight || !!missingWeight;
         shippedKg += kg; shippedBales += qty;
       };
       vouchers.filter(v => v.status === 'approved').forEach(v => {
         const customer = App.canonicalCustomer(v.customer || '') || v.customer || 'غير محدد';
         if (v.kind === 'derived' && Array.isArray(v.rows) && v.rows.length) {
-          /* Legacy/imported vouchers can merge the same permit number across
-             several dates. Filter their original movement rows BEFORE totals. */
-          v.rows.filter(r => {
+          /* Filter original movements by their own dates; count actual weights only. */
+          const rows = v.rows.filter(r => {
             const d = String(r.date || '').slice(0,10);
             return d >= from && d <= to && !r.void && (Number(r.outQty) || 0) > 0;
-          }).forEach(r => {
-            const qty = Number(r.outQty) || 0;
-            const exact = r.weight != null && r.weight !== '' && Number.isFinite(Number(r.weight));
-            const kg = exact ? Number(r.weight) : global.CALC.productWeight(r.size, qty, App.state.settings.weightFactor);
-            if (!exact) estimatedLines++;
-            addShipped(customer, qty, kg, !exact);
           });
+          let qtyTotal = 0, actualKg = 0, missing = false;
+          rows.forEach(r => {
+            qtyTotal += Number(r.outQty) || 0;
+            const exact = r.weight != null && r.weight !== '' && Number.isFinite(Number(r.weight));
+            if (exact) actualKg += Math.max(0, Number(r.weight) || 0);
+            else { missing = true; missingWeightLines++; }
+          });
+          addShipped(customer, qtyTotal, actualKg, missing);
           return;
         }
-        /* Native approved permit: its own date and approved snapshot define
-           the reporting period and total. Scale detail rows only to reconcile
-           the approved document total, never across different dates. */
+        /* Native permit: use its approved actual-weight snapshot when present;
+           otherwise sum only explicitly stored line weights. Never estimate. */
         const permitDate = String(v.date || '').slice(0,10);
         if (permitDate < from || permitDate > to) return;
         const lines = (v.lines || []).filter(l => (Number(l.qty) || 0) > 0);
-        const raw = lines.map(l => {
-          const exact = l.weightKg != null && Number.isFinite(Number(l.weightKg));
-          const kg = exact ? Number(l.weightKg) : global.CALC.productWeight(l.size, l.qty, App.state.settings.weightFactor);
-          return {line:l,kg:Math.max(0,kg),exact};
-        });
-        const rawTotal = raw.reduce((sum,x)=>sum+x.kg,0);
-        const snapshotTotal = v.totalWeightKg != null && Number.isFinite(Number(v.totalWeightKg))
-          ? Number(v.totalWeightKg) : null;
-        const factor = snapshotTotal != null && rawTotal > 0 ? snapshotTotal / rawTotal : 1;
-        raw.forEach(x => {
-          if (!x.exact && snapshotTotal == null) estimatedLines++;
-          addShipped(customer, Number(x.line.qty)||0, x.kg*factor, !x.exact && snapshotTotal == null);
-        });
+        const qtyTotal = lines.reduce((sum,l)=>sum+(Number(l.qty)||0),0);
+        const snapshotTotal = v.totalWeightKg != null && v.totalWeightKg !== '' && Number.isFinite(Number(v.totalWeightKg))
+          ? Math.max(0, Number(v.totalWeightKg)) : null;
+        let actualKg = 0, missing = false;
+        if (snapshotTotal != null) {
+          actualKg = snapshotTotal;
+        } else {
+          lines.forEach(l => {
+            const exact = l.weightKg != null && l.weightKg !== '' && Number.isFinite(Number(l.weightKg));
+            if (exact) actualKg += Math.max(0, Number(l.weightKg) || 0);
+            else { missing = true; missingWeightLines++; }
+          });
+        }
+        addShipped(customer, qtyTotal, actualKg, missing);
       });
       const byCustomer = [...shippedMap.values()].sort((a,b)=>a.customer.localeCompare(b.customer,'ar'));
       const prodRows = byProduct.map(x=>[x.quality,fmt(x.gsm),fmt(x.bales),fmt(x.kg,2),fmt(ton(x.kg),3),fmt(x.rolls.size)]);
-      const shipRows = byCustomer.map(x=>[x.customer,fmt(x.bales),fmt(x.kg,2),fmt(ton(x.kg),3),x.estimated?'تقديري':'فعلي']);
+      const shipRows = byCustomer.map(x=>[x.customer,fmt(x.bales),fmt(x.kg,2),fmt(ton(x.kg),3),x.missingWeight?'غير مسجل بالكامل':'فعلي مسجل']);
       const closingTons = round(productionTons - ton(shippedKg));
       const periodLabel = UI.fmtDate(from) + ' — ' + UI.fmtDate(to);
       const firstCode = fromCodeInput.value || '—', lastCode = toCodeInput.value || '—';
@@ -167,11 +168,11 @@
         </div>
         <div class="card mp-section">
           <div class="mp-section-head"><h3>الصرف حسب العميل</h3><span>إجمالي الصرف الفعلي المعتمد لكل عميل خلال الفترة — جميع الجرامات والأصناف مجمعة</span></div>
-          <div class="table-wrap"><table><thead><tr><th>العميل</th><th>عدد البكر المحمّلة</th><th>الوزن (كجم)</th><th>الوزن (طن)</th><th>مصدر الوزن</th></tr></thead>
+          <div class="table-wrap"><table><thead><tr><th>العميل</th><th>عدد البكر المحمّلة</th><th>الوزن (كجم)</th><th>الوزن (طن)</th><th>حالة الوزن</th></tr></thead>
           <tbody>${shipRows.length?shipRows.map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="5" class="muted">لا توجد أذون صرف معتمدة خلال الفترة</td></tr>'}</tbody>
           <tfoot><tr><th>الإجمالي</th><th>${fmt(shippedBales)}</th><th>${fmt(shippedKg,2)}</th><th>${fmt(ton(shippedKg),3)}</th><th></th></tr></tfoot></table></div>
         </div>
-        ${estimatedLines?'<p class="mp-note">تنبيه: وزن '+fmt(estimatedLines)+' سطر صرف غير مسجل كوزن فعلي، لذلك تم تقديره من المقاس والعدد وفق معامل الوزن الحالي.</p>':''}
+        ${missingWeightLines?'<p class="mp-note">تنبيه: '+fmt(missingWeightLines)+' سطر صرف لا يحتوي على وزن فعلي مسجل؛ تم استبعاده من إجمالي الوزن دون تقدير.</p>':''}
         <p class="mp-footnote">الإنتاج محسوب مباشرة من البكر المسجلة في إدارة الرولات خلال الفترة ونطاق الأكواد المحددين. الصرف من أذون الصرف المعتمدة فقط.</p>`;
       lastModel = {
         title:'تقرير الإنتاج الشهري',
@@ -180,7 +181,7 @@
         headers:['القسم','الصنف / العميل','الجرام / التفاصيل','عدد البكر','الوزن (كجم)','الوزن (طن)','ملاحظات'],
         rows:[
           ...byProduct.map(x=>['إنتاج',x.quality,fmt(x.gsm)+' جرام',fmt(x.bales),fmt(x.kg,2),fmt(ton(x.kg),3),fmt(x.rolls.size)+' رول']),
-          ...byCustomer.map(x=>['صرف فعلي معتمد',x.customer,'جميع الجرامات والأصناف',fmt(x.bales),fmt(x.kg,2),fmt(ton(x.kg),3),x.estimated?'وزن تقديري':'وزن فعلي'])
+          ...byCustomer.map(x=>['صرف فعلي معتمد',x.customer,'جميع الجرامات والأصناف',fmt(x.bales),fmt(x.kg,2),fmt(ton(x.kg),3),x.missingWeight?'بعض الأوزان غير مسجلة':'وزن فعلي مسجل'])
         ],
         totalsRow:['الإجمالي','', '',fmt(productionBales)+' إنتاج / '+fmt(shippedBales)+' صرف',fmt(productionKg,2)+' / '+fmt(shippedKg,2),fmt(productionTons,3)+' / '+fmt(ton(shippedKg),3),'طن إنتاج / طن صرف']
       };
@@ -206,7 +207,7 @@
             <tbody>${issuePrintRows||'<tr><td colspan="5">لا توجد أذون صرف معتمدة خلال الفترة</td></tr>'}</tbody>
             <tfoot><tr><th>إجمالي الصرف</th><th>${fmt(shippedBales)}</th><th>${fmt(shippedKg,2)}</th><th>${fmt(ton(shippedKg),3)}</th><th></th></tr></tfoot></table>
           </section>
-          ${estimatedLines?'<p class="mp-print-note">تنبيه: '+fmt(estimatedLines)+' سطر صرف وزنه تقديري لعدم تسجيل وزن فعلي.</p>':''}
+          ${missingWeightLines?'<p class="mp-print-note">تنبيه: '+fmt(missingWeightLines)+' سطر صرف لا يحتوي على وزن فعلي مسجل؛ تم استبعاده من إجمالي الوزن دون تقدير.</p>':''}
           <footer class="mp-print-footer">AMIRIX | Smart Paper Manufacturing ERP — All Rights Reserved © 2026</footer>
         </div>`;
 

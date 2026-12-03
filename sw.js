@@ -6,7 +6,7 @@
    ========================================================================= */
 'use strict';
 
-const CACHE = 'amirix-v55-monthly-production';
+const CACHE = 'amirix-v56-daily-roll-production';
 
 const PRECACHE = [
   './',

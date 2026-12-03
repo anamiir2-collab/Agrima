@@ -201,12 +201,14 @@
         '<section class="card cp-info"><div class="cp-info-main"><span class="muted small">ملف العميل</span><strong class="cp-customer-name">' + esc(name) + '</strong><span class="muted small">' + esc(rec && rec.notes ? rec.notes : 'لا توجد ملاحظات') + '</span></div>' +
           '<button class="btn btn-primary btn-sm" id="cp-edit">' + (ar() ? 'تعديل بيانات العميل' : 'Edit customer') + '</button></section>' +
         '<section class="card cp-contact-card"><div class="card-head-row"><h3>بيانات التواصل</h3><button class="btn btn-ghost btn-sm" id="cp-edit-contact">تعديل البيانات</button></div><div class="cp-contact-grid" id="cp-contact-grid"></div></section>' +
-        '<div class="cp-summary">' +
-          '<div class="card cp-stat"><span>' + (ar() ? 'عدد الحجوزات' : 'Reservations') + '</span><strong>' + fmtNum(a.reservations.length) + '</strong></div>' +
-          '<div class="card cp-stat"><span>' + (ar() ? 'إجمالي البكر المحجوزة' : 'Reserved bales') + '</span><strong>' + fmtNum(a.reservedQty) + '</strong></div>' +
-          '<div class="card cp-stat"><span>' + (ar() ? 'عدد أذون الصرف' : 'Issue documents') + '</span><strong>' + fmtNum(a.docs.length) + '</strong></div>' +
-          '<div class="card cp-stat"><span>' + (ar() ? 'إجمالي البكر المصروفة' : 'Issued bales') + '</span><strong>' + fmtNum(a.issuedQty) + '</strong></div>' +
-        '</div>' +
+        '<section class="cp-analytics" id="cp-analytics">' +
+          '<div class="cp-analytics-head"><div><h3>مؤشرات الأداء وتحليل التحميلات</h3><p class="muted small">التحميل الفعلي من أذون الصرف المعتمدة فقط — دون احتساب الحجوزات</p></div>' +
+          '<label class="field"><span>شهر المتابعة</span><input type="month" id="cp-analytics-month"></label></div>' +
+          '<div class="cp-summary" id="cp-analytics-stats"></div>' +
+          '<div class="cp-progress-wrap"><div class="cp-progress-label"><strong>تحقيق المستهدف</strong><strong id="cp-achievement">0%</strong></div><div class="cp-progress-track"><span id="cp-achievement-bar"></span></div><div class="cp-progress-caption" id="cp-achievement-caption"></div></div>' +
+          '<div class="cp-chart-card"><div class="cp-chart-title"><div><h4>تحليل التحميلات الشهرية</h4><p class="muted small">مقارنة المستهدف بالتحميل الفعلي — طن</p></div><div class="cp-chart-legend"><span><i class="target"></i>المستهدف</span><span><i class="actual"></i>التحميل الفعلي</span></div></div><div class="cp-chart-canvas"><canvas id="cp-monthly-chart" aria-label="رسم مقارنة المستهدف والتحميل الفعلي شهريًا"></canvas></div></div>' +
+          '<div class="cp-top-items"><div class="card-head-row"><div><h4>الأكثر شراءً من البكر</h4><p class="muted small">ترتيب حسب عدد البكر المصروفة خلال السنة المحددة</p></div></div><div id="cp-top-items-table"></div></div>' +
+        '</section>' +
         '<section class="card cp-needs-card" id="cp-needs-section"><div class="card-head-row"><div><h3>احتياجات العميل من البكر</h3><p class="muted small">حدد لكل شهر الصنف والجرام والمقاس وعدد البكر المطلوب، وتابع ما تم صرفه</p></div><button class="btn btn-primary btn-sm" id="cp-need-add">+ إضافة احتياج</button></div>' +
         '<div class="cp-needs-toolbar"><label class="field"><span>شهر الخطة</span><input type="month" id="cp-needs-month"></label><button class="btn btn-ghost btn-sm" id="cp-needs-copy">نسخ احتياجات الشهر السابق</button></div>' +
         '<div class="cp-needs-stats" id="cp-needs-stats"></div><div class="table-wrap" id="cp-needs-table"></div></section>' +
@@ -284,6 +286,72 @@
       host.querySelector('#cp-edit-contact').addEventListener('click', () => host.querySelector('#cp-edit').click());
 
       const NEEDS_KEY = 'amirix_customer_monthly_needs_v1';
+      const analyticsMonth = host.querySelector('#cp-analytics-month');
+      analyticsMonth.value = new Date().toISOString().slice(0, 7);
+      let customerMonthlyChart = null;
+      const monthLabels = Array.from({ length: 12 }, (_, i) =>
+        new Intl.DateTimeFormat(ar() ? 'ar-EG' : 'en', { month: 'short' }).format(new Date(2026, i, 1)));
+      const numberText = (value) => fmtNum(Math.round((Number(value) || 0) * 100) / 100);
+      function drawCustomerAnalytics(allNeeds) {
+        const selected = analyticsMonth.value || new Date().toISOString().slice(0, 7);
+        const [selectedYear] = selected.split('-');
+        const annualDocs = docsRows.filter((d) => d.status === 'approved' && String(d.date || '').startsWith(selectedYear + '-'));
+        const monthlyTargets = Array.from({ length: 12 }, (_, i) => {
+          const key = selectedYear + '-' + String(i + 1).padStart(2, '0');
+          const rows = Array.isArray(allNeeds[customerKey(name) + '|' + key]) ? allNeeds[customerKey(name) + '|' + key] : [];
+          return rows.reduce((sum, row) => sum + (Number(row.targetTons) || 0), 0);
+        });
+        const monthlyActual = Array.from({ length: 12 }, (_, i) => {
+          const prefix = selectedYear + '-' + String(i + 1).padStart(2, '0');
+          return annualDocs.filter((d) => String(d.date || '').startsWith(prefix))
+            .reduce((sum, d) => sum + (Number(d.totalWeightKg) || 0), 0) / 1000;
+        });
+        const monthIndex = Math.max(0, Math.min(11, Number(selected.slice(5, 7)) - 1));
+        const target = monthlyTargets[monthIndex] || 0;
+        const actualDocs = annualDocs.filter((d) => String(d.date || '').startsWith(selected));
+        const actual = monthlyActual[monthIndex] || 0;
+        const bales = actualDocs.reduce((sum, d) => sum + (Number(d.totalRolls) || 0), 0);
+        const remaining = target - actual;
+        const achievement = target > 0 ? actual / target * 100 : 0;
+        host.querySelector('#cp-analytics-stats').innerHTML =
+          '<div class="card cp-stat"><span>المستهدف الشهري</span><strong>' + numberText(target) + '</strong><small>طن</small></div>' +
+          '<div class="card cp-stat"><span>المصروف المعتمد</span><strong>' + numberText(actual) + '</strong><small>طن</small></div>' +
+          '<div class="card cp-stat"><span>المتبقي من المستهدف</span><strong>' + numberText(remaining) + '</strong><small>طن</small></div>' +
+          '<div class="card cp-stat"><span>البكر المحملة</span><strong>' + fmtNum(bales) + '</strong><small>بكرة</small></div>';
+        host.querySelector('#cp-achievement').textContent = numberText(achievement) + '%';
+        host.querySelector('#cp-achievement-bar').style.width = Math.max(0, Math.min(100, achievement)) + '%';
+        host.querySelector('#cp-achievement-caption').textContent = numberText(actual) + ' طن محمل من ' + numberText(target) + ' طن مستهدف';
+        const itemMap = new Map();
+        annualDocs.forEach((doc) => (doc.lines || []).forEach((line) => {
+          const quality = App.productFamily(line.quality);
+          const key = [quality, Number(line.gsm) || 0, Number(line.size) || 0].join('|');
+          const item = itemMap.get(key) || { quality, gsm: Number(line.gsm) || 0, size: Number(line.size) || 0, qty: 0, weightKg: 0 };
+          item.qty += Number(line.qty) || 0;
+          item.weightKg += Number(line.weightKg) || 0;
+          itemMap.set(key, item);
+        }));
+        const topItems = [...itemMap.values()].sort((x, y) => y.qty - x.qty).slice(0, 5);
+        host.querySelector('#cp-top-items-table').innerHTML = topItems.length
+          ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>الترتيب</th><th>الصنف</th><th>الجرام</th><th>المقاس</th><th class="num">عدد البكر</th><th class="num">الوزن (طن)</th></tr></thead><tbody>' +
+            topItems.map((item, i) => '<tr><td>' + (i + 1) + '</td><td><strong>' + esc(item.quality) + '</strong></td><td>' + fmtNum(item.gsm) + '</td><td>' + fmtNum(item.size) + '</td><td class="num"><strong>' + fmtNum(item.qty) + '</strong></td><td class="num">' + numberText(item.weightKg / 1000) + '</td></tr>').join('') +
+            '</tbody></table></div>'
+          : '<div class="empty">لا توجد أذون صرف معتمدة لهذا العميل خلال السنة المحددة.</div>';
+        const canvas = host.querySelector('#cp-monthly-chart');
+        if (customerMonthlyChart) { customerMonthlyChart.destroy(); customerMonthlyChart = null; }
+        if (canvas && global.Chart) {
+          customerMonthlyChart = new global.Chart(canvas.getContext('2d'), {
+            type: 'bar',
+            data: { labels: monthLabels, datasets: [
+              { label: 'المستهدف', data: monthlyTargets, backgroundColor: '#245B83', borderRadius: 5, maxBarThickness: 34 },
+              { label: 'التحميل الفعلي', data: monthlyActual, backgroundColor: '#E07836', borderRadius: 5, maxBarThickness: 34 },
+            ] },
+            options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+              plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => ctx.dataset.label + ': ' + numberText(ctx.parsed.y) + ' طن' } } },
+              scales: { y: { beginAtZero: true, title: { display: true, text: 'طن' }, grid: { color: 'rgba(120,130,140,.14)' } }, x: { grid: { display: false } } } },
+          });
+        }
+      }
+      analyticsMonth.addEventListener('change', async () => drawCustomerAnalytics(await readNeeds()));
       const needsMonth = host.querySelector('#cp-needs-month');
       needsMonth.value = new Date().toISOString().slice(0, 7);
       const monthKey = () => customerKey(name) + '|' + needsMonth.value;
@@ -331,6 +399,7 @@
           list.splice(Number(button.dataset.needDel), 1); latest[monthKey()] = list;
           await global.DB.setSetting(NEEDS_KEY, latest); drawNeeds();
         }));
+        drawCustomerAnalytics(allNeeds);
       }
       function openNeedForm(rows, editIndex) {
         const current = editIndex == null ? {} : (rows[editIndex] || {});

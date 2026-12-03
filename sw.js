@@ -6,7 +6,7 @@
    ========================================================================= */
 'use strict';
 
-const CACHE = 'amirix-v63-monthly-customer-totals';
+const CACHE = 'amirix-v64-customer-analytics-dashboard';
 
 const PRECACHE = [
   './',

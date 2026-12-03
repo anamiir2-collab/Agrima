@@ -150,7 +150,7 @@
         const request=++fillRequest;
         const q=host.querySelector('#dp-quality').value,g=Number(host.querySelector('#dp-gsm').value);
         const from=host.querySelector('#dp-from-date').value,to=host.querySelector('#dp-to-date').value;
-        if(!q||!g||!from||!to||from>to){renderLines([]);return;}
+        if(!q||!g||!from||!to||from>to){renderLines([]);renderReservationLines([]);return;}
         try{
           productionData=await loadProductionData();
           if(request!==fillRequest||!host.querySelector('#dp-lines'))return;

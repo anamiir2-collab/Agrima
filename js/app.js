@@ -74,19 +74,20 @@
   const DEFAULT_PRODUCT_FAMILIES = ['تست لينر', 'توب لاينر', 'فلوس فاخر'];
   App.productFamilies = function (includeInactive = false) {
     const rows = Array.isArray(App.state.settings.productFamilies) ? App.state.settings.productFamilies : [];
-    return rows.filter((x) => x && x.name && (includeInactive || x.active !== false)).map((x) => String(x.name).trim()).filter(Boolean);
+    return rows.map((x) => typeof x === 'string' ? { name: x, active: true } : x)
+      .filter((x) => x && x.name && (includeInactive || x.active !== false))
+      .map((x) => String(x.name).trim()).filter(Boolean);
   };
   function productFamily(name) {
     const raw = String(name || '').replace(/[\s\u0640]+/g, ' ').trim();
-    const aliases = App.state.settings.productAliases || {};
-    let alias = raw, guard = 0;
-    while (aliases[alias] && guard++ < 20) alias = aliases[alias];
-    if (alias !== raw) return alias;
     const value = raw.toLowerCase();
-    if (value.includes('تست') && value.includes('لينر') && value.includes('معالج')) return 'تست لينر';
-    if (value.includes('تست') && value.includes('لينر')) return 'تست لينر';
-    if (value.includes('توب') && value.includes('لاينر')) return 'توب لاينر';
-    return raw;
+    let canonical = raw;
+    if (value.includes('تست') && value.includes('لينر')) canonical = 'تست لينر';
+    else if (value.includes('توب') && value.includes('لاينر')) canonical = 'توب لاينر';
+    const aliases = App.state.settings.productAliases || {};
+    let alias = aliases[canonical] || aliases[raw] || canonical, guard = 0;
+    while (aliases[alias] && guard++ < 20) alias = aliases[alias];
+    return alias;
   }
   App.productFamily = productFamily;
 

@@ -916,14 +916,7 @@
     suggestDocNo();
   }
 
-  function familyOptionsOf() {
-    const extra = [];
-    for (const p of App.state.products) {
-      const f = App.productFamily(p.quality);
-      if (!['تست لينر معالج', 'توب لاينر'].includes(f) && !extra.includes(f)) extra.push(f);
-    }
-    return ['تست لينر معالج', 'توب لاينر'].concat(extra);
-  }
+  function familyOptionsOf() { return App.productFamilies(); }
   function customerOptionsOf() {
     const seen = new Map();
     for (const r of App.state.transactions) {

@@ -14,7 +14,7 @@
   const App = global.App;
   const lang = () => global.UI.getLang() === 'ar';
   const familyOf = (name) => App.productFamily(name);
-  const CANON = ['تست لينر معالج', 'توب لاينر'];
+
 
   const REPORTS = [
     { id: 'warehouse', icon: '📦', name: 'التقرير', en: 'Warehouse report' },
@@ -63,7 +63,7 @@
 
     /* ---------- filters per report ---------- */
     function buildFilters() {
-      const families = CANON.filter((f) => App.state.products.some((p) => familyOf(p.quality) === f));
+      const families = App.productFamilies();
       const seen = new Map();
       for (const r of App.state.transactions) {
         const raw = String(r.customer || '').trim();

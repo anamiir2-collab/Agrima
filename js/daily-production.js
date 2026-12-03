@@ -89,7 +89,7 @@
           <button type="button" class="btn btn-ghost btn-sm" id="dp-refresh">تحديث من الرولات والبكر</button></div></div>
         <div id="dp-source-summary" class="muted small" style="margin:8px 0">يتم جلب الإنتاج الفعلي من تسجيل الرولات والبكر.</div><div id="dp-lines"></div>
         <div class="dp-total-box"><div><span class="muted small">إجمالي عدد البكر (تلقائي)</span><strong id="dp-count">0</strong></div>
-          <label class="field"><span>إجمالي الإنتاج بالطن (يدوي) *</span><input type="number" min="0" step="0.001" id="dp-total" required value="${esc(old?old.totalProduction:'')}"></label></div>
+          <label class="field"><span>إجمالي الإنتاج بالطن (محسوب من أوزان البكر)</span><input type="number" min="0" step="0.001" id="dp-total" required readonly value="${esc(old?old.totalProduction:'')}"></label></div>
         <div class="form-actions"><button class="btn btn-primary" type="submit">حفظ التقرير</button><button class="btn btn-ghost" type="button" id="dp-cancel">إلغاء</button></div>
       </form></div>`;
       const lines=host.querySelector('#dp-lines');
@@ -151,7 +151,7 @@
           const rows=[...grouped.values()];
           const actualWeight=matches.reduce((sum,r)=>sum+(Number(r.weight)||0),0);
           const totalInput=host.querySelector('#dp-total');
-          if(totalInput&&!old)totalInput.value=(actualWeight/1000).toFixed(3);
+          if(totalInput)totalInput.value=(actualWeight/1000).toFixed(3);
           renderLines(rows);
           const actualCount=matches.length;
           const hint=host.querySelector('#dp-source-summary');

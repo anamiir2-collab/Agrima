@@ -79,7 +79,9 @@
   function productFamily(name) {
     const raw = String(name || '').replace(/[\s\u0640]+/g, ' ').trim();
     const aliases = App.state.settings.productAliases || {};
-    if (aliases[raw]) return aliases[raw];
+    let alias = raw, guard = 0;
+    while (aliases[alias] && guard++ < 20) alias = aliases[alias];
+    if (alias !== raw) return alias;
     const value = raw.toLowerCase();
     if (value.includes('تست') && value.includes('لينر') && value.includes('معالج')) return 'تست لينر';
     if (value.includes('تست') && value.includes('لينر')) return 'تست لينر';
@@ -1639,80 +1641,7 @@
   }
   App.registerView('customers', renderCustomers);
 
-  /* ---------------- إدارة الأصناف ---------------- */
-  function renderProducts(host) {
-    const ar2 = () => UI.getLang() === 'ar';
-    const getRows = () => (App.state.settings.productFamilies || []).map((x) => ({ name: String(x.name || ''), active: x.active !== false }));
-    const saveRows = async (rows) => {
-      App.state.settings.productFamilies = rows;
-      await global.DB.setSetting('productFamilies', rows);
-    };
-    const saveAliases = async (aliases) => {
-      App.state.settings.productAliases = aliases;
-      await global.DB.setSetting('productAliases', aliases);
-    };
-    function draw() {
-      const rows = getRows();
-      const tbody = host.querySelector('#pf-rows');
-      tbody.innerHTML = rows.length ? rows.map((r, i) => `<tr>
-        <td><strong>${esc(r.name)}</strong></td>
-        <td><span class="badge ${r.active ? 'badge-st-avail' : 'badge-gray'}">${r.active ? (ar2() ? 'نشط' : 'Active') : (ar2() ? 'موقوف' : 'Inactive')}</span></td>
-        <td class="actions-cell">
-          <button class="icon-btn" data-edit="${i}" title="${t('edit')}">✎</button>
-          <button class="btn btn-ghost" data-toggle="${i}">${r.active ? (ar2() ? 'إيقاف' : 'Disable') : (ar2() ? 'تفعيل' : 'Enable')}</button>
-        </td></tr>`).join('') : `<tr><td colspan="3" class="empty">${ar2() ? 'لا توجد أصناف' : 'No products'}</td></tr>`;
-      tbody.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => editRow(Number(b.dataset.edit))));
-      tbody.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', async () => {
-        const list = getRows(), i = Number(b.dataset.toggle);
-        if (!list[i]) return;
-        list[i].active = !list[i].active;
-        await saveRows(list); draw();
-        toast(ar2() ? 'تم تحديث حالة الصنف' : 'Product status updated', 'ok');
-      }));
-    }
-    function editRow(index) {
-      const rows = getRows(), current = index == null ? null : rows[index];
-      const node = el(`<div>
-        <label class="field"><span>${ar2() ? 'اسم الصنف' : 'Product name'} *</span>
-          <input id="pf-name" type="text" maxlength="60" value="${esc(current ? current.name : '')}" placeholder="${ar2() ? 'اكتب اسم الصنف' : 'Enter product name'}"></label>
-        <div class="form-error" id="pf-error"></div>
-        <div class="confirm-actions">
-          <button class="btn btn-primary" id="pf-save">${t('save')}</button>
-          <button class="btn btn-ghost" id="pf-cancel">${t('cancel')}</button>
-        </div></div>`);
-      openModal(node, { title: current ? (ar2() ? 'تعديل اسم الصنف' : 'Rename product') : (ar2() ? 'إضافة صنف جديد' : 'Add product') });
-      node.querySelector('#pf-cancel').addEventListener('click', closeModal);
-      node.querySelector('#pf-save').addEventListener('click', async () => {
-        const name = node.querySelector('#pf-name').value.trim();
-        const err = node.querySelector('#pf-error');
-        if (!name) { err.textContent = ar2() ? 'اكتب اسم الصنف أولًا' : 'Enter a product name'; return; }
-        if (rows.some((r, i) => i !== index && r.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
-          err.textContent = ar2() ? 'الصنف موجود بالفعل' : 'Product already exists'; return;
-        }
-        if (current && current.name !== name) {
-          const aliases = Object.assign({}, App.state.settings.productAliases || {});
-          aliases[current.name] = name;
-          await saveAliases(aliases);
-          rows[index] = Object.assign({}, current, { name });
-        } else if (current) rows[index] = Object.assign({}, current, { name });
-        else rows.push({ name, active: true });
-        await saveRows(rows);
-        closeModal(); draw();
-        toast(ar2() ? 'تم حفظ الصنف' : 'Product saved', 'ok');
-      });
-    }
-    host.innerHTML = `
-      <div class="page-head"><div><h2>${ar2() ? 'إدارة الأصناف' : 'Product management'}</h2>
-        <p class="muted small">${ar2() ? 'أضف أنواع الورق التي تستخدمها، أو عدّل أسماءها، أو أوقف استخدامها دون حذف بياناتها السابقة.' : 'Add, rename or disable paper types without deleting historical data.'}</p></div>
-        <div class="head-actions"><button class="btn btn-primary" id="pf-add">+ ${ar2() ? 'إضافة صنف' : 'Add product'}</button></div></div>
-      <div class="card table-wrap"><table class="data-table">
-        <thead><tr><th>${ar2() ? 'اسم الصنف' : 'Product name'}</th><th>${ar2() ? 'الحالة' : 'Status'}</th><th class="actions-cell">${t('actions')}</th></tr></thead>
-        <tbody id="pf-rows"></tbody></table></div>
-      <div class="card muted small" style="margin-top:12px">${ar2() ? 'الأصناف النشطة فقط تظهر في قوائم تسجيل البكر والإنتاج والصرف والحجوزات. إيقاف الصنف لا يحذف أي حركة أو بكرة أو تقرير قديم.' : 'Only active products appear in entry forms. Disabling a product never deletes historical records.'}</div>`;
-    host.querySelector('#pf-add').addEventListener('click', () => editRow(null));
-    draw();
-  }
-  App.registerView('products', renderProducts);
+  /* إدارة الأصناف الفعلية مسجلة في inventory.js بجوار إدارة المقاسات. */
 
   /* ---------------- مهاجرات آمنة (تعمل مرة واحدة، لا تمس شيئًا إلا بمراجعة) ---------------- */
   async function runSafeMigrations() {

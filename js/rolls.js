@@ -121,14 +121,14 @@
         <input class="re-gram" type="number" min="1" step="any" placeholder="125" aria-label="gsm">
         <select class="re-quality" aria-label="quality">
           <option value="">—</option>
-          ${families.map((f) => `<option value="${esc(f)}">${esc(f)}</option>`).join('')}
+          ${families.map((f) => `<option value="${esc(App.productStorageName(f))}">${esc(f)}</option>`).join('')}
         </select>
         <button type="button" class="btn btn-ghost re-remove" aria-label="remove">×</button>`;
       row.querySelector('.re-no').value = p.reelNo == null ? '' : p.reelNo;
       row.querySelector('.re-size').value = p.size == null ? '' : p.size;
       row.querySelector('.re-weight').value = p.weight == null ? '' : p.weight;
       row.querySelector('.re-gram').value = p.gram == null ? '' : p.gram;
-      if (p.quality) row.querySelector('.re-quality').value = p.quality;
+      if (p.quality) row.querySelector('.re-quality').value = App.productStorageName(p.quality);
       row.querySelector('.re-remove').addEventListener('click', () => { row.remove(); renumber(); updateTotals(); });
       row.addEventListener('input', updateTotals);
       rowsHost.appendChild(row);
@@ -553,7 +553,7 @@
           <label class="field"><span>${t('gsm')} *</span>
             <input id="er-gram" type="number" min="1" step="any" value="${esc(reel.gram == null ? '' : reel.gram)}"></label>
           <label class="field"><span>${t('quality')} *</span>
-            <select id="er-quality">${families.concat(familyOf(reel.quality) && !families.includes(familyOf(reel.quality)) ? [familyOf(reel.quality)] : []).map((f) => `<option ${f === familyOf(reel.quality) ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
+            <select id="er-quality">${[...new Set(families.concat(familyOf(reel.quality) ? [familyOf(reel.quality)] : []))].map((f) => `<option value="${esc(App.productStorageName(f))}" ${App.productStorageName(reel.quality) === App.productStorageName(f) ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
         </div>
         ${reel.source === 'reels' ? `<p class="muted small">${ar() ? 'تعديل البكرة سيحدّث حركة الإنتاج المرتبطة بها ويعيد حساب الرصيد — لن تنشأ حركة جديدة مكررة.' : 'Editing updates the linked production movement and recalculates the balance.'}</p>`
           : `<p class="muted small">${ar() ? 'بكرة مستوردة (غير محددة) — التعديل لا يؤثر على الرصيد.' : 'Imported reel — no balance effect.'}</p>`}

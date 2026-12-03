@@ -1345,6 +1345,33 @@
     return rows;
   };
 
+
+  /* Read-only customer activity provider: exposes existing reservation data
+     without duplicating it or changing its independent LocalStorage keys. */
+  App.getCustomerReservationData = () => {
+    const data = computeAll();
+    return {
+      reservations: data.reservations.map((r) => {
+        const s = data.snapshot.get(r.id);
+        return {
+          id: r.id, seq: r.seq, date: r.date || String(r.createdAt || '').slice(0, 10),
+          customer: r.customer || '', cancelled: !!r.cancelled, status: s ? s.status : 'open',
+          notes: r.notes || '',
+          items: s ? [...s.items.values()].map((st) => ({
+            id: st.item.id, quality: st.item.quality, gsm: st.item.gsm, size: st.item.size,
+            required: st.required, transferred: st.transferred, cancelled: st.cancelled,
+            remaining: st.remaining,
+          })) : [],
+        };
+      }),
+      transfers: data.transfers.map((x) => ({
+        id: x.id, date: x.date, fromCustomer: x.fromCustomer, toCustomer: x.toCustomer,
+        quality: x.quality, gsm: x.gsm, size: x.size, qty: x.qty, status: x.status,
+        fromReservationSeq: x.fromReservationSeq, notes: x.notes || '',
+      })),
+    };
+  };
+
   App.registerView('reservations', renderReservations);
   App.registerView('reservation-form', renderReservationForm);
   App.registerView('reservation-details', renderReservationDetails);

@@ -265,10 +265,10 @@
       const isNew = !p;
       const currentFamily = p ? familyOf(p.quality) : '';
       /* أنواع الورق النشطة، مع إبقاء الصنف الحالي ظاهرًا عند تعديل سجل قديم */
-      const options = [...new Set(App.productFamilies().concat(p && p.quality ? [p.quality] : []))];
+      const options = [...new Set(App.productFamilies().concat(currentFamily ? [currentFamily] : []))];
       const node = el(`<div class="edit-prod">
         <label class="field"><span>${t('quality')} *</span>
-          <select id="p-q">${options.map((o) => `<option ${p && o === p.quality ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>
+          <select id="p-q">${options.map((o) => `<option value="${esc(App.productStorageName(o))}" ${p && App.productStorageName(o) === App.productStorageName(p.quality) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>
         <label class="field"><span>${t('gsm')} *</span><input id="p-g" type="number" step="any" value="${esc(p && p.gsm != null ? p.gsm : '')}"></label>
         <label class="field"><span>${t('size')} *</span><input id="p-s" type="number" step="any" value="${esc(p && p.size != null ? p.size : '')}"></label>
         <div class="form-error" id="p-err"></div>

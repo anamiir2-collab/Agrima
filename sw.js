@@ -6,7 +6,7 @@
    ========================================================================= */
 'use strict';
 
-const CACHE = 'amirix-v65-dynamic-paper-types';
+const CACHE = 'amirix-v66-dynamic-paper-types';
 
 const PRECACHE = [
   './',
@@ -28,20 +28,20 @@ const PRECACHE = [
   './js/table-filters.js',
   './js/transactions.js',
   './js/excel.js',
-  './js/app.js?v=v55-products',
+  './js/app.js?v=v56-products',
   './js/users.js',
-  './js/rolls.js?v=v55-products',
-  './js/inventory.js?v=v55-products',
+  './js/rolls.js?v=v56-products',
+  './js/inventory.js?v=v56-products',
   './js/quality-issues.js',
-  './js/monthly-loading.js?v=v55-products',
-  './js/issuedocs.js?v=v55-products',
-  './js/reservations.js?v=v55-products',
+  './js/monthly-loading.js?v=v56-products',
+  './js/issuedocs.js?v=v56-products',
+  './js/reservations.js?v=v56-products',
   './js/daily-production.js',
   './js/monthly-production.js',
   './js/daily-production-comparison.js',
   './js/monthly-outlog.js',
   './js/reservations-print.js',
-  './js/reports.js?v=v55-products',
+  './js/reports.js?v=v56-products',
   './js/backup.js',
   './vendor/xlsx.full.min.js',
   './vendor/chart.umd.min.js',

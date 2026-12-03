@@ -11,11 +11,12 @@
   const App = global.App;
   const lang = () => global.UI.getLang() === 'ar';
   const familyOf = (name) => App.productFamily(name);
-  const CANON = ['تست لينر معالج', 'توب لاينر'];
+
 
   /* ================= Inventory view ================= */
   async function renderInventory(host) {
     let tblf = null; /* فلترة بأسلوب Excel على الجدول المعروض */
+    const familyOrder = App.productFamilies();
     const reels = await global.DB.getAll('reels');
     const qualityIssues = await global.DB.getAll('qualityissues');
     /* Match the warehouse report exactly: one row per product + GSM + size.
@@ -30,12 +31,12 @@
         key: global.CALC.comboKey(b.quality, b.gsm, b.size),
       }))
       .sort((a, b) => {
-        const ia = CANON.indexOf(a.family), ib = CANON.indexOf(b.family);
-        const oa = ia < 0 ? CANON.length : ia, ob = ib < 0 ? CANON.length : ib;
+        const ia = familyOrder.indexOf(a.family), ib = familyOrder.indexOf(b.family);
+        const oa = ia < 0 ? familyOrder.length : ia, ob = ib < 0 ? familyOrder.length : ib;
         return oa - ob || a.family.localeCompare(b.family, 'ar') ||
           Number(a.gsm) - Number(b.gsm) || Number(a.size) - Number(b.size);
       });
-    const families = CANON.filter((f) => rowsBase.some((b) => b.family === f));
+    const families = familyOrder.filter((f) => rowsBase.some((b) => b.family === f));
 
     host.innerHTML = `
       <div class="page-head"><h2>${esc(t('inventory'))}</h2>
@@ -200,7 +201,11 @@
           <label class="chk"><input type="checkbox" id="pr-all"> ${lang() ? 'إظهار كل المقاسات (حتى الرصيد الصفر)' : 'show all sizes (incl. zero)'}</label>
           <button class="btn btn-primary" id="pr-add">+ ${lang() ? 'مقاس جديد' : 'New size'}</button>
         </div></div>
-      <p class="muted small">${lang() ? 'المنتجان المعتمدان فقط: «تست لينر معالج» و«توب لاينر» — لا يُسمح بأسماء جديدة لمنع التكرار.' : 'Only the two approved products: تست لينر معالج and توب لاينر — new names are blocked to prevent duplicates.'}</p>
+      <section class="card" style="margin-bottom:14px">
+        <div class="card-head-row"><div><h3>${lang() ? 'أنواع الورق المعتمدة' : 'Paper types'}</h3><p class="muted small">${lang() ? 'أضف أنواعًا جديدة أو عدّل أسماءها أو أوقف استخدامها دون حذف الحركات القديمة.' : 'Add, rename or disable types without deleting historical movements.'}</p></div>
+          <button class="btn btn-primary" id="pf-add">+ ${lang() ? 'إضافة نوع ورق' : 'Add paper type'}</button></div>
+        <div id="pf-list" class="filters" style="margin-top:10px"></div>
+      </section>
       <div class="card table-wrap"><table class="data-table">
         <thead><tr><th>${t('quality')}</th><th>${t('gsm')}</th><th>${t('size')}</th>
           <th class="num">${t('balance')}</th><th>${lang() ? 'المصدر' : 'Source'}</th><th>${t('actions')}</th></tr></thead>
@@ -214,8 +219,9 @@
         return balance && Number(balance.net) !== 0;
       }).slice().sort((a, b) => {
         const fa = familyOf(a.quality), fb = familyOf(b.quality);
-        const ia = CANON.indexOf(fa), ib = CANON.indexOf(fb);
-        const oa = ia < 0 ? CANON.length : ia, ob = ib < 0 ? CANON.length : ib;
+        const order = App.productFamilies();
+        const ia = order.indexOf(fa), ib = order.indexOf(fb);
+        const oa = ia < 0 ? order.length : ia, ob = ib < 0 ? order.length : ib;
         return oa - ob || fa.localeCompare(fb, 'ar') || Number(a.gsm) - Number(b.gsm) || Number(a.size) - Number(b.size);
       });
       const shownFamilies = new Set();
@@ -258,8 +264,8 @@
       const p = App.state.products.find((x) => x.id === id);
       const isNew = !p;
       const currentFamily = p ? familyOf(p.quality) : '';
-      /* only the two approved product names can be selected/created */
-      const options = [...new Set(CANON.concat(currentFamily && CANON.indexOf(currentFamily) < 0 ? [currentFamily] : []))];
+      /* أنواع الورق النشطة، مع إبقاء الصنف الحالي ظاهرًا عند تعديل سجل قديم */
+      const options = [...new Set(App.productFamilies().concat(p && p.quality ? [p.quality] : []))];
       const node = el(`<div class="edit-prod">
         <label class="field"><span>${t('quality')} *</span>
           <select id="p-q">${options.map((o) => `<option ${p && o === p.quality ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>
@@ -294,6 +300,57 @@
         await App.refresh();
       });
     }
+
+    function drawFamilyList() {
+      const rows = Array.isArray(App.state.settings.productFamilies) ? App.state.settings.productFamilies : [];
+      const box = host.querySelector('#pf-list');
+      if (!box) return;
+      box.innerHTML = rows.length ? rows.map((r, i) => `<div class="card-head-row" style="padding:8px 0;border-bottom:1px solid var(--line)">
+        <strong>${esc(r.name)}</strong><span class="muted small">${r.active === false ? (lang() ? 'موقوف' : 'Inactive') : (lang() ? 'نشط' : 'Active')}</span>
+        <span class="head-actions"><button class="btn btn-ghost btn-sm" data-pf-edit="${i}">${lang() ? 'تعديل' : 'Rename'}</button>
+        <button class="btn btn-ghost btn-sm" data-pf-toggle="${i}">${r.active === false ? (lang() ? 'تفعيل' : 'Enable') : (lang() ? 'إيقاف' : 'Disable')}</button></span></div>`).join('') : '<span class="muted small">—</span>';
+      box.querySelectorAll('[data-pf-edit]').forEach((b) => b.addEventListener('click', () => editFamily(Number(b.dataset.pfEdit))));
+      box.querySelectorAll('[data-pf-toggle]').forEach((b) => b.addEventListener('click', async () => {
+        const list = rows.map((x) => Object.assign({}, x)), i = Number(b.dataset.pfToggle);
+        if (!list[i]) return;
+        list[i].active = list[i].active === false;
+        App.state.settings.productFamilies = list;
+        await global.DB.setSetting('productFamilies', list);
+        drawFamilyList();
+        toast(lang() ? 'تم تحديث حالة نوع الورق' : 'Paper type status updated', 'ok');
+      }));
+    }
+    function editFamily(index) {
+      const rows = (App.state.settings.productFamilies || []).map((x) => Object.assign({}, x));
+      const current = index == null ? null : rows[index];
+      const node = el(`<div><label class="field"><span>${lang() ? 'اسم نوع الورق' : 'Paper type name'} *</span>
+        <input id="pf-name" maxlength="60" value="${esc(current ? current.name : '')}" placeholder="${lang() ? 'اكتب اسم النوع' : 'Enter type name'}"></label>
+        <div class="form-error" id="pf-error"></div><div class="confirm-actions">
+        <button class="btn btn-primary" id="pf-save">${t('save')}</button><button class="btn btn-ghost" id="pf-cancel">${t('cancel')}</button></div></div>`);
+      openModal(node, { title: current ? (lang() ? 'تعديل نوع الورق' : 'Rename paper type') : (lang() ? 'إضافة نوع ورق' : 'Add paper type') });
+      node.querySelector('#pf-cancel').addEventListener('click', closeModal);
+      node.querySelector('#pf-save').addEventListener('click', async () => {
+        const name = node.querySelector('#pf-name').value.trim(), err = node.querySelector('#pf-error');
+        if (!name) { err.textContent = lang() ? 'اسم النوع مطلوب' : 'Name is required'; return; }
+        if (rows.some((x, i) => i !== index && String(x.name).toLowerCase() === name.toLowerCase())) {
+          err.textContent = lang() ? 'نوع الورق موجود بالفعل' : 'This type already exists'; return;
+        }
+        if (current && current.name !== name) {
+          const aliases = Object.assign({}, App.state.settings.productAliases || {});
+          aliases[current.name] = name;
+          App.state.settings.productAliases = aliases;
+          await global.DB.setSetting('productAliases', aliases);
+          rows[index] = Object.assign({}, current, { name });
+        } else if (current) rows[index] = Object.assign({}, current, { name });
+        else rows.push({ name, active: true });
+        App.state.settings.productFamilies = rows;
+        await global.DB.setSetting('productFamilies', rows);
+        closeModal(); drawFamilyList();
+        toast(lang() ? 'تم حفظ نوع الورق' : 'Paper type saved', 'ok');
+      });
+    }
+    host.querySelector('#pf-add').addEventListener('click', () => editFamily(null));
+    drawFamilyList();
 
     host.querySelector('#pr-add').addEventListener('click', () => editProduct(null));
     host.querySelector('#pr-all').addEventListener('change', draw);

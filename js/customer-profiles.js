@@ -198,25 +198,24 @@
         '<div class="page-head"><div><div class="muted small">' + (ar() ? 'ملف متابعة العميل' : 'Customer activity profile') + '</div><h2>' + esc(name) + '</h2></div>' +
         '<div class="head-actions"><button class="btn btn-ghost" id="cp-back">← ' + (ar() ? 'كل العملاء' : 'All customers') + '</button>' +
         '<button class="btn btn-primary" id="cp-print">طباعة كشف المتابعة</button></div></div>' +
+        '<section class="card cp-info"><div class="cp-info-main"><span class="muted small">ملف العميل</span><strong class="cp-customer-name">' + esc(name) + '</strong><span class="muted small">' + esc(rec && rec.notes ? rec.notes : 'لا توجد ملاحظات') + '</span></div>' +
+          '<button class="btn btn-primary btn-sm" id="cp-edit">' + (ar() ? 'تعديل بيانات العميل' : 'Edit customer') + '</button></section>' +
+        '<section class="card cp-contact-card"><div class="card-head-row"><h3>بيانات التواصل</h3><button class="btn btn-ghost btn-sm" id="cp-edit-contact">تعديل البيانات</button></div><div class="cp-contact-grid" id="cp-contact-grid"></div></section>' +
         '<div class="cp-summary">' +
           '<div class="card cp-stat"><span>' + (ar() ? 'عدد الحجوزات' : 'Reservations') + '</span><strong>' + fmtNum(a.reservations.length) + '</strong></div>' +
           '<div class="card cp-stat"><span>' + (ar() ? 'إجمالي البكر المحجوزة' : 'Reserved bales') + '</span><strong>' + fmtNum(a.reservedQty) + '</strong></div>' +
           '<div class="card cp-stat"><span>' + (ar() ? 'عدد أذون الصرف' : 'Issue documents') + '</span><strong>' + fmtNum(a.docs.length) + '</strong></div>' +
           '<div class="card cp-stat"><span>' + (ar() ? 'إجمالي البكر المصروفة' : 'Issued bales') + '</span><strong>' + fmtNum(a.issuedQty) + '</strong></div>' +
         '</div>' +
-        '<div class="card cp-info"><div><span class="muted small">' + (ar() ? 'اسم العميل' : 'Customer') + '</span><strong>' + esc(name) + '</strong></div>' +
-          '<div><span class="muted small">' + t('notes') + '</span><strong>' + esc(rec && rec.notes ? rec.notes : '—') + '</strong></div>' +
-          '<button class="btn btn-ghost btn-sm" id="cp-edit">' + (ar() ? 'تعديل بيانات العميل' : 'Edit customer') + '</button></div>' +
-        '<div class="card filters cp-filters"><label class="field"><span>' + t('from') + '</span><input type="date" id="cp-from"></label>' +
+        '<section class="card cp-needs-card" id="cp-needs-section"><div class="card-head-row"><div><h3>احتياجات العميل من البكر</h3><p class="muted small">حدد لكل شهر الصنف والجرام والمقاس وعدد البكر المطلوب، وتابع ما تم صرفه</p></div><button class="btn btn-primary btn-sm" id="cp-need-add">+ إضافة احتياج</button></div>' +
+        '<div class="cp-needs-toolbar"><label class="field"><span>شهر الخطة</span><input type="month" id="cp-needs-month"></label><button class="btn btn-ghost btn-sm" id="cp-needs-copy">نسخ احتياجات الشهر السابق</button></div>' +
+        '<div class="cp-needs-stats" id="cp-needs-stats"></div><div class="table-wrap" id="cp-needs-table"></div></section>' +
+        '<div class="card filters cp-filters"><strong>' + (ar() ? 'سجل حركة العميل' : 'Customer activity') + '</strong><label class="field"><span>' + t('from') + '</span><input type="date" id="cp-from"></label>' +
           '<label class="field"><span>' + t('to') + '</span><input type="date" id="cp-to"></label>' +
           '<button class="btn btn-ghost" id="cp-clear">' + t('reset') + '</button></div>' +
         '<div class="card"><div class="card-head-row"><h3>' + (ar() ? 'الحجوزات' : 'Reservations') + '</h3></div><div class="table-wrap" id="cp-reservations"></div></div>' +
         '<div class="card"><div class="card-head-row"><h3>' + (ar() ? 'أذون الصرف' : 'Issue documents') + '</h3></div><div class="table-wrap" id="cp-documents"></div></div>' +
-        '<div class="card"><div class="card-head-row"><h3>' + (ar() ? 'تحويلات الحجوزات' : 'Reservation transfers') + '</h3></div><div class="table-wrap" id="cp-transfers"></div></div>' +
-        '<section class="card cp-needs-card" id="cp-needs-section"><div class="card-head-row"><div><h3>احتياجات العميل الشهرية</h3><p class="muted small">سجل يدوي لاحتياجات العميل من البكر ومتابعة المنفذ من أذون الصرف المعتمدة</p></div><button class="btn btn-primary btn-sm" id="cp-need-add">+ إضافة احتياج</button></div>' +
-        '<div class="cp-needs-toolbar"><label class="field"><span>الشهر</span><input type="month" id="cp-needs-month"></label><button class="btn btn-ghost btn-sm" id="cp-needs-copy">نسخ احتياجات الشهر السابق</button></div>' +
-        '<div class="cp-needs-stats" id="cp-needs-stats"></div><div class="table-wrap" id="cp-needs-table"></div></section>' +
-        '<section class="card cp-contact-card"><div class="card-head-row"><h3>بيانات التواصل</h3><button class="btn btn-ghost btn-sm" id="cp-edit-contact">تعديل البيانات</button></div><div class="cp-contact-grid" id="cp-contact-grid"></div></section>';
+        '<div class="card"><div class="card-head-row"><h3>' + (ar() ? 'تحويلات الحجوزات' : 'Reservation transfers') + '</h3></div><div class="table-wrap" id="cp-transfers"></div></div>';
 
       const statusText = (s) => s === 'cancelled' ? (ar() ? 'ملغى' : 'Cancelled') :
         s === 'transferred' ? (ar() ? 'محوّل بالكامل' : 'Fully transferred') :
@@ -302,6 +301,7 @@
         const monthDocs = docsRows.filter((d) => d.status === 'approved' && String(d.date || '').startsWith(month));
         const monthReservations = reservationRows.filter((r) => String(r.date || '').startsWith(month));
         const targetTons = rows.reduce((s, x) => s + (Number(x.targetTons) || 0), 0);
+        const targetBales = rows.reduce((s, x) => s + (Number(x.targetBales) || 0), 0);
         const issuedTons = monthDocs.reduce((s, d) => s + (Number(d.totalWeightKg) || 0), 0) / 1000;
         const issuedBales = monthDocs.reduce((s, d) => s + (Number(d.totalRolls) || 0), 0);
         const reservedBales = monthReservations.reduce((s, x) => s + Math.max(0, Number(x.required) || 0), 0);
@@ -309,16 +309,17 @@
         host.querySelector('#cp-needs-stats').innerHTML =
           '<div class="cp-need-stat"><span>المستهدف الشهري</span><strong>' + fmtNum(targetTons) + ' طن</strong></div>' +
           '<div class="cp-need-stat"><span>المصروف المعتمد بالوزن المسجل</span><strong>' + fmtNum(issuedTons) + ' طن</strong></div>' +
+          '<div class="cp-need-stat"><span>عدد البكر المطلوب</span><strong>' + fmtNum(targetBales) + ' بكرة</strong></div>' +
           '<div class="cp-need-stat"><span>المتبقي من المستهدف</span><strong>' + fmtNum(targetTons - issuedTons) + ' طن</strong></div>' +
           '<div class="cp-need-stat"><span>البكر المحجوزة / المصروفة</span><strong>' + fmtNum(reservedBales) + ' / ' + fmtNum(issuedBales) + '</strong></div>' +
           (unknownWeight ? '<div class="cp-need-warning">يوجد ' + fmtNum(unknownWeight) + ' إذن/أذون بوزن غير مسجل؛ لم يتم تقدير وزنها.</div>' : '');
         host.querySelector('#cp-needs-table').innerHTML = rows.length ?
-          '<table class="data-table"><thead><tr><th>الصنف</th><th>الجرام</th><th>المقاس</th><th class="num">المطلوب (طن)</th><th class="num">المطلوب (بكرة)</th><th class="num">المصروف (بكرة)</th><th class="num">المتبقي (طن)</th><th>ملاحظات</th><th>إجراءات</th></tr></thead><tbody>' +
+          '<table class="data-table"><thead><tr><th>الصنف</th><th>الجرام</th><th>المقاس</th><th class="num">العدد المطلوب (بكرة)</th><th class="num">المطلوب (طن)</th><th class="num">المصروف (بكرة)</th><th class="num">المتبقي (طن)</th><th>ملاحظات</th><th>إجراءات</th></tr></thead><tbody>' +
           rows.map((row, idx) => {
             const issuedForLine = monthDocs.reduce((sum, d) => sum + (d.lines || []).filter((line) => sameNeed(line, row)).reduce((n, line) => n + (Number(line.qty) || 0), 0), 0);
             const issuedKgForLine = monthDocs.reduce((sum, d) => sum + (d.lines || []).filter((line) => sameNeed(line, row)).reduce((n, line) => n + (Number(line.weightKg) || 0), 0), 0);
             return '<tr><td>' + esc(App.productFamily(row.quality)) + '</td><td>' + fmtNum(row.gsm) + '</td><td>' + fmtNum(row.size) + '</td>' +
-              '<td class="num">' + fmtNum(row.targetTons) + '</td><td class="num">' + fmtNum(row.targetBales) + '</td><td class="num">' + fmtNum(issuedForLine) + '</td>' +
+              '<td class="num"><strong>' + fmtNum(row.targetBales) + '</strong></td><td class="num">' + fmtNum(row.targetTons) + '</td><td class="num">' + fmtNum(issuedForLine) + '</td>' +
               '<td class="num"><strong>' + fmtNum(Number(row.targetTons || 0) - issuedKgForLine / 1000) + '</strong></td><td>' + esc(row.notes || '—') + '</td>' +
               '<td class="actions-cell"><button class="btn btn-ghost btn-sm" data-need-edit="' + idx + '">تعديل</button> <button class="btn btn-ghost btn-sm" data-need-del="' + idx + '">حذف</button></td></tr>';
           }).join('') + '</tbody></table>' : '<div class="empty">لم تُسجل احتياجات لهذا الشهر بعد. أضف الصنف والجرام والمقاس والكمية المطلوبة.</div>';
@@ -338,8 +339,8 @@
           '<datalist id="cp-quality-options">' + [...new Set((App.state.products || []).map((p) => App.productFamily(p.quality)).filter(Boolean))].map((v) => '<option value="' + esc(v) + '"></option>').join('') + '</datalist>' +
           '<label class="field"><span>الجرام</span><input id="cp-need-gsm" type="number" min="1" step="any" value="' + esc(current.gsm || '') + '" required></label>' +
           '<label class="field"><span>المقاس</span><input id="cp-need-size" type="number" min="1" step="any" value="' + esc(current.size || '') + '" required></label>' +
-          '<label class="field"><span>الكمية المطلوبة بالطن</span><input id="cp-need-tons" type="number" min="0" step="0.001" value="' + esc(current.targetTons == null ? '' : current.targetTons) + '"></label>' +
-          '<label class="field"><span>عدد البكر المطلوب</span><input id="cp-need-bales" type="number" min="0" step="1" value="' + esc(current.targetBales == null ? '' : current.targetBales) + '"></label>' +
+          '<label class="field"><span>الكمية بالطن (اختياري)</span><input id="cp-need-tons" type="number" min="0" step="0.001" value="' + esc(current.targetTons == null ? '' : current.targetTons) + '"></label>' +
+          '<label class="field"><span>العدد المطلوب من البكر</span><input id="cp-need-bales" type="number" min="0" step="1" value="' + esc(current.targetBales == null ? '' : current.targetBales) + '"></label>' +
           '<label class="field"><span>ملاحظات</span><input id="cp-need-notes" value="' + esc(current.notes || '') + '"></label>' +
           '<div class="form-error" id="cp-need-error"></div><div class="confirm-actions"><button class="btn btn-primary" id="cp-need-save">حفظ</button><button class="btn btn-ghost" id="cp-need-cancel">إلغاء</button></div></div>');
         openModal(node, { title: editIndex == null ? 'إضافة احتياج شهري' : 'تعديل الاحتياج الشهري' });

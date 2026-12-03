@@ -206,6 +206,18 @@
           <button class="btn btn-primary" id="rl-new">+ ${ar() ? 'تسجيل رول جديد' : 'New roll'}</button>
           <button class="btn btn-ghost" id="rl-export">${t('exportExcel')}</button>
         </div></div>
+      <div class="card day-filter" style="display:flex;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap;margin-bottom:.75rem">
+        <div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
+          <button class="btn btn-ghost" type="button" id="rl-day-prev" aria-label="اليوم السابق">‹</button>
+          <label class="field" style="margin:0;min-width:155px">
+            <span>${ar() ? 'تاريخ العرض' : 'Viewing date'}</span>
+            <input type="date" id="rl-day" value="${esc(todayISO())}">
+          </label>
+          <button class="btn btn-ghost" type="button" id="rl-day-next" aria-label="اليوم التالي">›</button>
+          <strong id="rl-day-label" style="min-width:145px"></strong>
+        </div>
+        <button class="btn btn-ghost" type="button" id="rl-all-days">${ar() ? 'عرض كل السجلات' : 'Show all records'}</button>
+      </div>
       <div class="card filters">
         <input type="text" id="rl-search" inputmode="numeric" placeholder="${ar() ? 'بحث برقم الرول…' : 'Search roll no.…'}">
         <select id="rl-source">
@@ -225,7 +237,43 @@
       <div class="card table-wrap" id="rl-table"></div>`;
 
     let rolls = [], reelsByRoll = new Map(), page = 0;
+    let selectedDay = todayISO(), showAllDays = false;
     const PAGE_SIZE = 40;
+    const dayLabel = (iso) => {
+      if (!iso) return '';
+      const [y, m, d] = iso.split('-').map(Number);
+      const date = new Date(y, m - 1, d, 12);
+      return new Intl.DateTimeFormat(ar() ? 'ar-EG' : 'en', {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+      }).format(date);
+    };
+    function updateDayControls() {
+      const dateInput = host.querySelector('#rl-day');
+      const label = host.querySelector('#rl-day-label');
+      const allButton = host.querySelector('#rl-all-days');
+      if (dateInput) dateInput.value = selectedDay;
+      if (label) label.textContent = showAllDays
+        ? (ar() ? 'كل الأيام' : 'All days')
+        : dayLabel(selectedDay);
+      if (allButton) allButton.textContent = showAllDays
+        ? (ar() ? 'العودة لليوم المحدد' : 'Back to selected day')
+        : (ar() ? 'عرض كل السجلات' : 'Show all records');
+      if (dateInput) dateInput.disabled = showAllDays;
+      ['#rl-day-prev', '#rl-day-next'].forEach((selector) => {
+        const button = host.querySelector(selector);
+        if (button) button.disabled = showAllDays;
+      });
+    }
+    function moveDay(offset) {
+      const [y, m, d] = selectedDay.split('-').map(Number);
+      const date = new Date(y, m - 1, d, 12);
+      date.setDate(date.getDate() + offset);
+      selectedDay = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+      showAllDays = false;
+      page = 0;
+      updateDayControls();
+      draw();
+    }
     /* فلترة وترتيب بأسلوب Excel على مستوى البيانات (كل الصفحات) */
     let tblf = null, colFilter = {}, colSort = { col: -1, dir: 1 };
     const NUM_COLS = new Set([0, 2, 3, 4]); /* رقم الرول / الجرام / عدد البكر / الوزن */
@@ -280,6 +328,7 @@
       const src = host.querySelector('#rl-source').value;
       const st = host.querySelector('#rl-status').value;
       let list = rolls;
+      if (!showAllDays) list = list.filter((r) => String(r.date || '').slice(0, 10) === selectedDay);
       if (q) list = list.filter((r) => String(r.rollNo).includes(q));
       if (src) list = list.filter((r) => (r.source || '') === src);
       if (st) {
@@ -294,6 +343,7 @@
 
     function draw() {
       const list = applyFilters();
+      updateDayControls();
       const host2 = host.querySelector('#rl-table');
       const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
       if (page >= pages) page = pages - 1;
@@ -591,6 +641,19 @@
     }
 
     host.querySelector('#rl-new').addEventListener('click', () => { App.navigate('reels-add'); });
+    host.querySelector('#rl-day').addEventListener('change', (ev) => {
+      selectedDay = ev.target.value || todayISO();
+      showAllDays = false;
+      page = 0;
+      draw();
+    });
+    host.querySelector('#rl-day-prev').addEventListener('click', () => moveDay(-1));
+    host.querySelector('#rl-day-next').addEventListener('click', () => moveDay(1));
+    host.querySelector('#rl-all-days').addEventListener('click', () => {
+      showAllDays = !showAllDays;
+      page = 0;
+      draw();
+    });
     host.querySelector('#rl-search').addEventListener('input', () => { page = 0; draw(); });
     host.querySelector('#rl-source').addEventListener('change', () => { page = 0; draw(); });
     host.querySelector('#rl-status').addEventListener('change', () => { page = 0; draw(); });

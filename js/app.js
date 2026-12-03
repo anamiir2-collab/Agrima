@@ -90,6 +90,14 @@
     return alias;
   }
   App.productFamily = productFamily;
+  /* Keep the stored quality key compatible with existing stock and reel records.
+     Display names may be renamed, but operations must continue using the matching legacy key. */
+  App.productStorageName = function (name) {
+    const family = productFamily(name);
+    const rows = (App.state.products || []).concat(App.state.transactions || []);
+    const existing = rows.find((row) => row && row.quality && productFamily(row.quality) === family);
+    return existing ? String(existing.quality) : family;
+  };
 
   /* production customer appears in the data as both 'انتاج' and 'الإنتاج' */
   function isProductionCustomer(name) {
@@ -354,7 +362,7 @@
             <label class="field"><span>${t('quality')} *</span>
               <select id="f-quality" required>
                 <option value="">— ${ar() ? 'اختر الصنف' : 'select product'} —</option>
-                ${families.map((family) => `<option value="${esc(family)}" ${existing && productFamily(existing.quality) === family ? 'selected' : ''}>${esc(family)}</option>`).join('')}
+                ${families.map((family) => `<option value="${esc(App.productStorageName(family))}" ${existing && productFamily(existing.quality) === family ? 'selected' : ''}>${esc(family)}</option>`).join('')}
               </select></label>
             <label class="field"><span>${t('gsm')} *</span>
               <input type="number" id="f-gsm" min="1" step="any" placeholder="135" value="${esc(existing && existing.gsm != null ? existing.gsm : '')}"></label>
@@ -687,7 +695,7 @@
         </div>
         <div class="form-grid">
           <label class="field"><span>${t('quality')} *</span>
-            <select class="g-quality">${families.map((f) => `<option value="${esc(f)}" ${def0.quality === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
+            <select class="g-quality">${families.map((f) => `<option value="${esc(App.productStorageName(f))}" ${productFamily(def0.quality) === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
           <label class="field"><span>${t('gsm')} *</span>
             <input class="g-gsm" type="number" min="1" step="any" list="bi-gsm-list" placeholder="125" value="${esc(def0.gsm == null ? '' : def0.gsm)}"></label>
           <label class="field"><span>${t('rollWeight')} *</span>

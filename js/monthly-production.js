@@ -115,16 +115,16 @@
             const quality = App.productFamily(line.quality || '');
             const gsm = Number(line.gsm) || 0;
             const customer = App.canonicalCustomer(v.customer || '') || 'غير محدد';
-            const k = key(customer, quality, gsm);
-            if (!shippedMap.has(k)) shippedMap.set(k,{customer,quality,gsm,bales:0,kg:0,estimated:false});
+            const k = key(customer);
+            if (!shippedMap.has(k)) shippedMap.set(k,{customer,bales:0,kg:0,estimated:false});
             const row = shippedMap.get(k);
             row.bales += qty; row.kg += kg; row.estimated = row.estimated || (!x.exact && snapshotTotal == null);
             shippedKg += kg; shippedBales += qty;
           });
         });
-      const byCustomer = [...shippedMap.values()].sort((a,b)=>a.customer.localeCompare(b.customer,'ar')||a.quality.localeCompare(b.quality,'ar')||a.gsm-b.gsm);
+      const byCustomer = [...shippedMap.values()].sort((a,b)=>a.customer.localeCompare(b.customer,'ar'));
       const prodRows = byProduct.map(x=>[x.quality,fmt(x.size),fmt(x.gsm),fmt(x.bales),fmt(x.kg,2),fmt(ton(x.kg),3),fmt(x.rolls.size)]);
-      const shipRows = byCustomer.map(x=>[x.customer,x.quality,fmt(x.gsm),fmt(x.bales),fmt(x.kg,2),fmt(ton(x.kg),3),x.estimated?'تقديري':'فعلي']);
+      const shipRows = byCustomer.map(x=>[x.customer,fmt(x.bales),fmt(x.kg,2),fmt(ton(x.kg),3),x.estimated?'تقديري':'فعلي']);
       const closingTons = round(productionTons - ton(shippedKg));
       const periodLabel = UI.fmtDate(from) + ' — ' + UI.fmtDate(to);
       const firstCode = fromCodeInput.value || '—', lastCode = toCodeInput.value || '—';
@@ -143,10 +143,10 @@
           <tfoot><tr><th colspan="3">الإجمالي</th><th>${fmt(productionBales)}</th><th>${fmt(productionKg,2)}</th><th>${fmt(productionTons,3)}</th><th>${fmt(productionRollCount)}</th></tr></tfoot></table></div>
         </div>
         <div class="card mp-section">
-          <div class="mp-section-head"><h3>الصرف حسب الشركة / العميل</h3><span>الأذون المعتمدة فقط</span></div>
-          <div class="table-wrap"><table><thead><tr><th>الشركة / العميل</th><th>الصنف</th><th>الجرام</th><th>عدد البكر</th><th>الوزن (كجم)</th><th>الوزن (طن)</th><th>مصدر الوزن</th></tr></thead>
-          <tbody>${shipRows.length?shipRows.map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="7" class="muted">لا توجد أذون صرف معتمدة خلال الفترة</td></tr>'}</tbody>
-          <tfoot><tr><th colspan="3">الإجمالي</th><th>${fmt(shippedBales)}</th><th>${fmt(shippedKg,2)}</th><th>${fmt(ton(shippedKg),3)}</th><th></th></tr></tfoot></table></div>
+          <div class="mp-section-head"><h3>تحميلات العملاء</h3><span>إجمالي تحميل كل عميل خلال الفترة — جميع الجرامات والأصناف مجمعة</span></div>
+          <div class="table-wrap"><table><thead><tr><th>العميل</th><th>عدد البكر المحمّلة</th><th>الوزن (كجم)</th><th>الوزن (طن)</th><th>مصدر الوزن</th></tr></thead>
+          <tbody>${shipRows.length?shipRows.map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="5" class="muted">لا توجد أذون صرف معتمدة خلال الفترة</td></tr>'}</tbody>
+          <tfoot><tr><th>الإجمالي</th><th>${fmt(shippedBales)}</th><th>${fmt(shippedKg,2)}</th><th>${fmt(ton(shippedKg),3)}</th><th></th></tr></tfoot></table></div>
         </div>
         ${estimatedLines?'<p class="mp-note">تنبيه: وزن '+fmt(estimatedLines)+' سطر صرف غير مسجل كوزن فعلي، لذلك تم تقديره من المقاس والعدد وفق معامل الوزن الحالي.</p>':''}
         <p class="mp-footnote">الإنتاج محسوب مباشرة من البكر المسجلة في إدارة الرولات خلال الفترة ونطاق الأكواد المحددين. الصرف من أذون الصرف المعتمدة فقط.</p>`;
@@ -157,7 +157,7 @@
         headers:['النوع','الصنف / العميل','المقاس / الجرام','عدد البكر','الوزن (طن)','ملاحظات'],
         rows:[
           ...byProduct.map(x=>['إنتاج',x.quality,fmt(x.size)+' / '+fmt(x.gsm),fmt(x.bales),fmt(ton(x.kg),3),fmt(x.rolls.size)+' رول']),
-          ...byCustomer.map(x=>['صرف',x.customer+' — '+x.quality,fmt(x.gsm),fmt(x.bales),fmt(ton(x.kg),3),x.estimated?'وزن تقديري':'وزن فعلي'])
+          ...byCustomer.map(x=>['تحميل عميل',x.customer,'كل الجرامات والأصناف',fmt(x.bales),fmt(ton(x.kg),3),x.estimated?'وزن تقديري':'وزن فعلي'])
         ],
         totalsRow:['الإجمالي','', '',fmt(productionBales)+' إنتاج / '+fmt(shippedBales)+' صرف',fmt(productionTons,3)+' / '+fmt(ton(shippedKg),3),'طن إنتاج / طن صرف']
       };

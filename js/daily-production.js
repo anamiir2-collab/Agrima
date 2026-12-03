@@ -43,7 +43,7 @@
       host.innerHTML=`
         <div class="page-head"><h2>تقارير الإنتاج اليومية</h2><div class="head-actions">
           <button class="btn btn-primary" id="dp-new">+ إنشاء تقرير جديد</button>
-          <button class="btn btn-ghost" id="dp-settings">⚙ إعداد المقاسات</button></div></div>
+          </div></div>
         <div class="dp-summary-grid">
           <div class="dp-summary-card"><span class="muted small">عدد التقارير المحفوظة</span><strong>${fmt(all.length)}</strong></div>
           <div class="dp-summary-card"><span class="muted small">إجمالي عدد البكر بالتقارير</span><strong>${fmt(totalBales)}</strong></div>
@@ -162,7 +162,7 @@
         const direction=host.querySelector('#dp-size-sort')?.value||'asc';
         rows.sort((a,b)=>(Number(a.size)-Number(b.size))*(direction==='desc'?-1:1)||norm(a.customer).localeCompare(norm(b.customer),'ar'));
         lines.innerHTML=`<div class="dp-table-wrap"><table class="dp-table"><thead><tr><th>المقاس</th><th>الجرام</th><th>عدد البكر الفعلي</th><th>الوزن (كجم)</th><th>إجراء</th></tr></thead><tbody>${rows.map((x,i)=>`<tr data-line="${i}">
-          <td><input class="dp-line-size" type="number" min="0.01" step="any" value="${esc(x.size||'')}" placeholder="المقاس"> ${x.manual?'<span class="dp-src-badge dp-src-manual">يدوي</span>':'<span class="dp-src-badge dp-src-auto">تلقائي</span>'}</td>
+          <td><strong>${fmt(x.size||0)}</strong></td>
           <td>${fmt(x.gsm||0)}</td>
           <td><strong data-count="${Number(x.count)||0}">${fmt(x.count||0)}</strong></td>
           <td data-weight="${Number(x.weightKg)||0}">${fmt(x.weightKg||0,2)}</td>
@@ -243,7 +243,7 @@
       host.innerHTML=`<div class="page-head"><h2>معاينة تقرير الإنتاج</h2><div class="head-actions"><button class="btn btn-ghost" id="dp-back">رجوع</button><button class="btn btn-primary" id="dp-print">طباعة A4</button></div></div>
       <div id="dp-print-root" class="dp-report-sheet"><div class="dp-report-title"><h2 class="dp-company-name">${esc(company)}</h2><h3>تقرير الإنتاج</h3><b>${esc((r.fromDate||r.date)===(r.toDate||r.date)?UI.fmtDate(r.date):UI.fmtDate(r.fromDate)+' — '+UI.fmtDate(r.toDate))}</b></div>
       <div class="dp-report-meta"><div>الصنف: <b>${esc(r.quality)}</b></div><div>الجرام: <b>${fmt(r.gsm)}</b></div><div>من الكود: <b>${esc(r.fromCode||'—')}</b></div><div>إلى الكود: <b>${esc(r.toCode||'—')}</b></div></div>
-      <div class="dp-table-wrap"><table class="dp-table"><thead><tr><th>المقاس</th><th>العميل</th><th>العدد</th></tr></thead><tbody>${(r.lines||[]).map(x=>`<tr><td>${fmt(x.size)}</td><td>${esc(x.customer)}</td><td>${fmt(x.count)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="2">إجمالي عدد البكر</td><td>${fmt(r.totalBales)}</td></tr></tfoot></table></div>
+      <div class="dp-table-wrap"><table class="dp-table"><thead><tr><th>المقاس</th><th>الجرام</th><th>عدد البكر</th><th>الوزن (كجم)</th></tr></thead><tbody>${(r.lines||[]).map(x=>`<tr><td>${fmt(x.size)}</td><td>${fmt(x.gsm||r.gsm)}</td><td>${fmt(x.count)}</td><td>${fmt(x.weightKg||0,2)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="2">الإجمالي</td><td>${fmt(r.totalBales)}</td><td>${fmt((r.lines||[]).reduce((s,x)=>s+(Number(x.weightKg)||0),0),2)}</td></tr></tfoot></table></div>
       <div class="dp-total-box"><div>إجمالي الإنتاج بالطن<strong>${fmt(r.totalProduction)}</strong></div><div>عدد البكر<strong>${fmt(r.totalBales)}</strong></div></div>
       ${manualBales?`<p class="muted small" style="margin:.6rem 0 0">يدوي داخل التقرير: ${fmt(manualBales)} بكرة مضافة يدويًا — لأغراض التقرير فقط، لا تدخل سجلات الإنتاج الفعلية ولا أرصدة المخزون.</p>`:''}</div>`;
       host.querySelector('#dp-back').addEventListener('click',draw);

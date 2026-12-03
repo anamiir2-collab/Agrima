@@ -91,6 +91,37 @@
         });
       const productionTons = ton(productionKg);
       const productionRollCount = selectedRolls.length;
+      const byProduct = [...productionMap.values()].sort((a,b)=>a.quality.localeCompare(b.quality,'ar')||a.gsm-b.gsm||a.size-b.size);
+      const vouchers = typeof App.collectIssueDocs === 'function'
+        ? App.collectIssueDocs(App.state.transactions || [])
+        : [];
+      const shippedMap = new Map();
+      let shippedKg = 0, shippedBales = 0, estimatedLines = 0;
+      vouchers.filter(v => v.status === 'approved' && String(v.date || '') >= from && String(v.date || '') <= to)
+        .forEach(v => {
+          const lines = (v.lines || []).filter(l => (Number(l.qty) || 0) > 0);
+          const raw = lines.map(l => {
+            const exact = l.weightKg != null && Number.isFinite(Number(l.weightKg));
+            const kg = exact ? Number(l.weightKg) : global.CALC.productWeight(l.size, l.qty, App.state.settings.weightFactor);
+            return { line:l, kg:Math.max(0, kg), exact };
+          });
+          const rawTotal = raw.reduce((sum,x)=>sum+x.kg,0);
+          const snapshotTotal = v.totalWeightKg != null && Number.isFinite(Number(v.totalWeightKg))
+            ? Number(v.totalWeightKg) : null;
+          const factor = snapshotTotal != null && rawTotal > 0 ? snapshotTotal / rawTotal : 1;
+          raw.forEach(x => {
+            const line = x.line, kg = x.kg * factor, qty = Number(line.qty) || 0;
+            if (!x.exact && snapshotTotal == null) estimatedLines++;
+            const quality = App.productFamily(line.quality || '');
+            const gsm = Number(line.gsm) || 0;
+            const customer = App.canonicalCustomer(v.customer || '') || 'غير محدد';
+            const k = key(customer, quality, gsm);
+            if (!shippedMap.has(k)) shippedMap.set(k,{customer,quality,gsm,bales:0,kg:0,estimated:false});
+            const row = shippedMap.get(k);
+            row.bales += qty; row.kg += kg; row.estimated = row.estimated || (!x.exact && snapshotTotal == null);
+            shippedKg += kg; shippedBales += qty;
+          });
+        });
       const byCustomer = [...shippedMap.values()].sort((a,b)=>a.customer.localeCompare(b.customer,'ar')||a.quality.localeCompare(b.quality,'ar')||a.gsm-b.gsm);
       const prodRows = byProduct.map(x=>[x.quality,fmt(x.size),fmt(x.gsm),fmt(x.bales),fmt(x.kg,2),fmt(ton(x.kg),3),fmt(x.rolls.size)]);
       const shipRows = byCustomer.map(x=>[x.customer,x.quality,fmt(x.gsm),fmt(x.bales),fmt(x.kg,2),fmt(ton(x.kg),3),x.estimated?'تقديري':'فعلي']);
@@ -101,7 +132,7 @@
         <div class="mp-summary-grid">
           <div class="mp-stat"><span>إجمالي الإنتاج</span><strong>${fmt(productionTons,3)} <small>طن</small></strong><em>${fmt(productionBales)} بكرة</em></div>
           <div class="mp-stat"><span>إجمالي الصرف المعتمد</span><strong>${fmt(ton(shippedKg),3)} <small>طن</small></strong><em>${fmt(shippedBales)} بكرة · ${fmt(shippedKg,2)} كجم</em></div>
-          <div class="mp-stat"><span>الفرق بين الإنتاج والصرف</span><strong>${fmt(closingTons,3)} <small>طن</small></strong><em>إنتاج الشهر − صرف الشهر</em></div>
+          <div class="mp-stat"><span>الفرق بين الإنتاج والصرف</span><strong>${fmt(closingTons,3)} <small>طن</small></strong><em>إنتاج الفترة − صرف الفترة</em></div>
           <div class="mp-stat"><span>نسبة الصرف إلى الإنتاج</span><strong>${productionTons>0?fmt((ton(shippedKg)/productionTons)*100,1):'0'}%</strong><em>على أساس الأوزان المسجلة</em></div>
         </div>
         <div class="card mp-section">
@@ -114,7 +145,7 @@
         <div class="card mp-section">
           <div class="mp-section-head"><h3>الصرف حسب الشركة / العميل</h3><span>الأذون المعتمدة فقط</span></div>
           <div class="table-wrap"><table><thead><tr><th>الشركة / العميل</th><th>الصنف</th><th>الجرام</th><th>عدد البكر</th><th>الوزن (كجم)</th><th>الوزن (طن)</th><th>مصدر الوزن</th></tr></thead>
-          <tbody>${shipRows.length?shipRows.map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="7" class="muted">لا توجد أذون صرف معتمدة لهذا الشهر</td></tr>'}</tbody>
+          <tbody>${shipRows.length?shipRows.map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="7" class="muted">لا توجد أذون صرف معتمدة خلال الفترة</td></tr>'}</tbody>
           <tfoot><tr><th colspan="3">الإجمالي</th><th>${fmt(shippedBales)}</th><th>${fmt(shippedKg,2)}</th><th>${fmt(ton(shippedKg),3)}</th><th></th></tr></tfoot></table></div>
         </div>
         ${estimatedLines?'<p class="mp-note">تنبيه: وزن '+fmt(estimatedLines)+' سطر صرف غير مسجل كوزن فعلي، لذلك تم تقديره من المقاس والعدد وفق معامل الوزن الحالي.</p>':''}

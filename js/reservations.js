@@ -920,14 +920,7 @@
   }
 
   /* ================= 9) نموذج حجز جديد / تعديل حجز ================= */
-  function familyOptionsRes() {
-    const extra = [];
-    for (const p of App.state.products) {
-      const f = App.productFamily(p.quality);
-      if (!['تست لينر معالج', 'توب لاينر'].includes(f) && !extra.includes(f)) extra.push(f);
-    }
-    return ['تست لينر معالج', 'توب لاينر'].concat(extra);
-  }
+  function familyOptionsRes() { return App.productFamilies(); }
 
   function renderReservationForm(host) {
     const editId = App.pendingReservationEdit || null;

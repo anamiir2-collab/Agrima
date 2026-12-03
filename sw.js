@@ -6,7 +6,7 @@
    ========================================================================= */
 'use strict';
 
-const CACHE = 'amirix-v57-monthly-roll-range';
+const CACHE = 'amirix-v58-daily-production-comparison';
 
 const PRECACHE = [
   './',
@@ -38,6 +38,7 @@ const PRECACHE = [
   './js/reservations.js',
   './js/daily-production.js',
   './js/monthly-production.js',
+  './js/daily-production-comparison.js',
   './js/reservations-print.js',
   './js/reports.js',
   './js/backup.js',

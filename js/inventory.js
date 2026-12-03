@@ -302,7 +302,7 @@
     }
 
     function drawFamilyList() {
-      const rows = Array.isArray(App.state.settings.productFamilies) ? App.state.settings.productFamilies : [];
+      const rows = Array.isArray(App.state.settings.productFamilies) ? App.state.settings.productFamilies.map((x) => typeof x === 'string' ? { name: x, active: true } : x) : [];
       const box = host.querySelector('#pf-list');
       if (!box) return;
       box.innerHTML = rows.length ? rows.map((r, i) => `<div class="card-head-row" style="padding:8px 0;border-bottom:1px solid var(--line)">
@@ -321,7 +321,7 @@
       }));
     }
     function editFamily(index) {
-      const rows = (App.state.settings.productFamilies || []).map((x) => Object.assign({}, x));
+      const rows = (App.state.settings.productFamilies || []).map((x) => typeof x === 'string' ? { name: x, active: true } : Object.assign({}, x));
       const current = index == null ? null : rows[index];
       const node = el(`<div><label class="field"><span>${lang() ? 'اسم نوع الورق' : 'Paper type name'} *</span>
         <input id="pf-name" maxlength="60" value="${esc(current ? current.name : '')}" placeholder="${lang() ? 'اكتب اسم النوع' : 'Enter type name'}"></label>

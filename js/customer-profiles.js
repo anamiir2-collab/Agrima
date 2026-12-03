@@ -49,7 +49,7 @@
     const customerDocs = docs.filter((d) => customerKey(d.customer) === key);
     const issued = customerDocs.filter((d) => d.status === 'approved');
     const reservedQty = reservations.reduce((sum, r) =>
-      sum + (r.items || []).reduce((n, it) => n + (Number(it.required) || 0), 0), 0);
+      sum + (r.items || []).reduce((n, it) => n + Math.max(0, (Number(it.required) || 0) - (Number(it.cancelled) || 0)), 0), 0);
     const issuedQty = issued.reduce((sum, d) => sum + (Number(d.totalRolls) || 0), 0);
     return {
       reservations, transfers, docs: customerDocs, issued,

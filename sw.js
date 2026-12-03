@@ -6,7 +6,7 @@
    ========================================================================= */
 'use strict';
 
-const CACHE = 'amirix-v53-customer-workspace';
+const CACHE = 'amirix-v54-customer-profile-needs';
 
 const PRECACHE = [
   './',

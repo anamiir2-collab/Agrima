@@ -212,7 +212,11 @@
           '<button class="btn btn-ghost" id="cp-clear">' + t('reset') + '</button></div>' +
         '<div class="card"><div class="card-head-row"><h3>' + (ar() ? 'الحجوزات' : 'Reservations') + '</h3></div><div class="table-wrap" id="cp-reservations"></div></div>' +
         '<div class="card"><div class="card-head-row"><h3>' + (ar() ? 'أذون الصرف' : 'Issue documents') + '</h3></div><div class="table-wrap" id="cp-documents"></div></div>' +
-        '<div class="card"><div class="card-head-row"><h3>' + (ar() ? 'تحويلات الحجوزات' : 'Reservation transfers') + '</h3></div><div class="table-wrap" id="cp-transfers"></div></div>';
+        '<div class="card"><div class="card-head-row"><h3>' + (ar() ? 'تحويلات الحجوزات' : 'Reservation transfers') + '</h3></div><div class="table-wrap" id="cp-transfers"></div></div>' +
+        '<section class="card cp-needs-card" id="cp-needs-section"><div class="card-head-row"><div><h3>احتياجات العميل الشهرية</h3><p class="muted small">سجل يدوي لاحتياجات العميل من البكر ومتابعة المنفذ من أذون الصرف المعتمدة</p></div><button class="btn btn-primary btn-sm" id="cp-need-add">+ إضافة احتياج</button></div>' +
+        '<div class="cp-needs-toolbar"><label class="field"><span>الشهر</span><input type="month" id="cp-needs-month"></label><button class="btn btn-ghost btn-sm" id="cp-needs-copy">نسخ احتياجات الشهر السابق</button></div>' +
+        '<div class="cp-needs-stats" id="cp-needs-stats"></div><div class="table-wrap" id="cp-needs-table"></div></section>' +
+        '<section class="card cp-contact-card"><div class="card-head-row"><h3>بيانات التواصل</h3><button class="btn btn-ghost btn-sm" id="cp-edit-contact">تعديل البيانات</button></div><div class="cp-contact-grid" id="cp-contact-grid"></div></section>';
 
       const statusText = (s) => s === 'cancelled' ? (ar() ? 'ملغى' : 'Cancelled') :
         s === 'transferred' ? (ar() ? 'محوّل بالكامل' : 'Fully transferred') :
@@ -241,6 +245,10 @@
       host.querySelector('#cp-edit').addEventListener('click', () => {
         const node = el('<div><label class="field"><span>' + (ar() ? 'اسم العميل' : 'Customer name') + '</span><input id="cp-name" value="' + esc(rec ? rec.name : name) + '"></label>' +
           '<label class="field"><span>' + t('notes') + '</span><input id="cp-notes" value="' + esc(rec ? rec.notes || '' : '') + '"></label>' +
+          '<div class="cp-edit-grid"><label class="field"><span>مسؤول التواصل</span><input id="cp-contact" value="' + esc(rec ? rec.contactPerson || '' : '') + '"></label>' +
+          '<label class="field"><span>رقم الهاتف</span><input id="cp-phone" inputmode="tel" value="' + esc(rec ? rec.phone || '' : '') + '"></label>' +
+          '<label class="field"><span>البريد الإلكتروني</span><input id="cp-email" type="email" value="' + esc(rec ? rec.email || '' : '') + '"></label>' +
+          '<label class="field"><span>العنوان</span><input id="cp-address" value="' + esc(rec ? rec.address || '' : '') + '"></label></div>' +
           '<div class="form-error" id="cp-error"></div><div class="confirm-actions"><button class="btn btn-primary" id="cp-save">' + t('save') + '</button><button class="btn btn-ghost" id="cp-cancel">' + t('cancel') + '</button></div></div>');
         openModal(node, { title: ar() ? 'تعديل بيانات العميل' : 'Edit customer' });
         node.querySelector('#cp-cancel').addEventListener('click', closeModal);
@@ -251,8 +259,12 @@
           const all = await global.DB.getAll('customers');
           const duplicate = all.find((x) => customerKey(x.name) === customerKey(newName) && (!rec || x.id !== rec.id));
           if (duplicate) { node.querySelector('#cp-error').textContent = ar() ? 'الاسم موجود بالفعل' : 'Name already exists'; return; }
-          if (rec) await global.DB.put('customers', Object.assign({}, rec, { name: newName, notes, aliases: [...new Set([...(rec.aliases || []), ...(rec.name !== newName ? [rec.name] : [])])], updatedAt: new Date().toISOString() }));
-          else await global.DB.add('customers', { name: newName, notes, aliases: newName !== name ? [name] : [], source: 'manual', createdAt: new Date().toISOString() });
+          const contactPerson = node.querySelector('#cp-contact').value.trim();
+          const phone = node.querySelector('#cp-phone').value.trim();
+          const email = node.querySelector('#cp-email').value.trim();
+          const address = node.querySelector('#cp-address').value.trim();
+          if (rec) await global.DB.put('customers', Object.assign({}, rec, { name: newName, notes, contactPerson, phone, email, address, aliases: [...new Set([...(rec.aliases || []), ...(rec.name !== newName ? [rec.name] : [])])], updatedAt: new Date().toISOString() }));
+          else await global.DB.add('customers', { name: newName, notes, contactPerson, phone, email, address, aliases: newName !== name ? [name] : [], source: 'manual', createdAt: new Date().toISOString() });
           saveSelected(newName);
           closeModal();
           App.navigate('customer-profile');
@@ -260,6 +272,112 @@
       });
       const refresh = () => drawTables();
       ['#cp-from', '#cp-to'].forEach((s) => host.querySelector(s).addEventListener('change', refresh));
+
+      // بيانات التواصل محفوظة في سجل العميل نفسه، دون تغيير مخطط قاعدة البيانات.
+      const contactGrid = host.querySelector('#cp-contact-grid');
+      const contactFields = [
+        ['مسؤول التواصل', rec && rec.contactPerson], ['الهاتف', rec && rec.phone],
+        ['البريد الإلكتروني', rec && rec.email], ['العنوان', rec && rec.address],
+        ['ملاحظات', rec && rec.notes],
+      ];
+      contactGrid.innerHTML = contactFields.map(([label, value]) =>
+        '<div><span class="muted small">' + label + '</span><strong>' + esc(value || '—') + '</strong></div>').join('');
+      host.querySelector('#cp-edit-contact').addEventListener('click', () => host.querySelector('#cp-edit').click());
+
+      const NEEDS_KEY = 'amirix_customer_monthly_needs_v1';
+      const needsMonth = host.querySelector('#cp-needs-month');
+      needsMonth.value = new Date().toISOString().slice(0, 7);
+      const monthKey = () => customerKey(name) + '|' + needsMonth.value;
+      async function readNeeds() {
+        const allNeeds = await global.DB.getSetting(NEEDS_KEY, {});
+        return allNeeds && typeof allNeeds === 'object' ? allNeeds : {};
+      }
+      const sameNeed = (line, item) =>
+        App.productFamily(line.quality) === App.productFamily(item.quality) &&
+        Number(line.gsm) === Number(item.gsm) && Number(line.size) === Number(item.size);
+      async function drawNeeds() {
+        const allNeeds = await readNeeds();
+        const rows = Array.isArray(allNeeds[monthKey()]) ? allNeeds[monthKey()] : [];
+        const month = needsMonth.value;
+        const monthDocs = docsRows.filter((d) => d.status === 'approved' && String(d.date || '').startsWith(month));
+        const monthReservations = reservationRows.filter((r) => String(r.date || '').startsWith(month));
+        const targetTons = rows.reduce((s, x) => s + (Number(x.targetTons) || 0), 0);
+        const issuedTons = monthDocs.reduce((s, d) => s + (Number(d.totalWeightKg) || 0), 0) / 1000;
+        const issuedBales = monthDocs.reduce((s, d) => s + (Number(d.totalRolls) || 0), 0);
+        const reservedBales = monthReservations.reduce((s, x) => s + Math.max(0, Number(x.required) || 0), 0);
+        const unknownWeight = monthDocs.filter((d) => d.totalWeightKg == null && Number(d.totalRolls) > 0).length;
+        host.querySelector('#cp-needs-stats').innerHTML =
+          '<div class="cp-need-stat"><span>المستهدف الشهري</span><strong>' + fmtNum(targetTons) + ' طن</strong></div>' +
+          '<div class="cp-need-stat"><span>المصروف المعتمد بالوزن المسجل</span><strong>' + fmtNum(issuedTons) + ' طن</strong></div>' +
+          '<div class="cp-need-stat"><span>المتبقي من المستهدف</span><strong>' + fmtNum(targetTons - issuedTons) + ' طن</strong></div>' +
+          '<div class="cp-need-stat"><span>البكر المحجوزة / المصروفة</span><strong>' + fmtNum(reservedBales) + ' / ' + fmtNum(issuedBales) + '</strong></div>' +
+          (unknownWeight ? '<div class="cp-need-warning">يوجد ' + fmtNum(unknownWeight) + ' إذن/أذون بوزن غير مسجل؛ لم يتم تقدير وزنها.</div>' : '');
+        host.querySelector('#cp-needs-table').innerHTML = rows.length ?
+          '<table class="data-table"><thead><tr><th>الصنف</th><th>الجرام</th><th>المقاس</th><th class="num">المطلوب (طن)</th><th class="num">المطلوب (بكرة)</th><th class="num">المصروف (بكرة)</th><th class="num">المتبقي (طن)</th><th>ملاحظات</th><th>إجراءات</th></tr></thead><tbody>' +
+          rows.map((row, idx) => {
+            const issuedForLine = monthDocs.reduce((sum, d) => sum + (d.lines || []).filter((line) => sameNeed(line, row)).reduce((n, line) => n + (Number(line.qty) || 0), 0), 0);
+            const issuedKgForLine = monthDocs.reduce((sum, d) => sum + (d.lines || []).filter((line) => sameNeed(line, row)).reduce((n, line) => n + (Number(line.weightKg) || 0), 0), 0);
+            return '<tr><td>' + esc(App.productFamily(row.quality)) + '</td><td>' + fmtNum(row.gsm) + '</td><td>' + fmtNum(row.size) + '</td>' +
+              '<td class="num">' + fmtNum(row.targetTons) + '</td><td class="num">' + fmtNum(row.targetBales) + '</td><td class="num">' + fmtNum(issuedForLine) + '</td>' +
+              '<td class="num"><strong>' + fmtNum(Number(row.targetTons || 0) - issuedKgForLine / 1000) + '</strong></td><td>' + esc(row.notes || '—') + '</td>' +
+              '<td class="actions-cell"><button class="btn btn-ghost btn-sm" data-need-edit="' + idx + '">تعديل</button> <button class="btn btn-ghost btn-sm" data-need-del="' + idx + '">حذف</button></td></tr>';
+          }).join('') + '</tbody></table>' : '<div class="empty">لم تُسجل احتياجات لهذا الشهر بعد. أضف الصنف والجرام والمقاس والكمية المطلوبة.</div>';
+        host.querySelectorAll('[data-need-edit]').forEach((button) => button.addEventListener('click', () => openNeedForm(rows, Number(button.dataset.needEdit))));
+        host.querySelectorAll('[data-need-del]').forEach((button) => button.addEventListener('click', async () => {
+          const ok = await confirmDialog({ title: 'حذف الاحتياج', message: 'حذف بند الاحتياج من خطة هذا الشهر؟', danger: true });
+          if (!ok) return;
+          const latest = await readNeeds(); const list = Array.isArray(latest[monthKey()]) ? latest[monthKey()] : [];
+          list.splice(Number(button.dataset.needDel), 1); latest[monthKey()] = list;
+          await global.DB.setSetting(NEEDS_KEY, latest); drawNeeds();
+        }));
+      }
+      function openNeedForm(rows, editIndex) {
+        const current = editIndex == null ? {} : (rows[editIndex] || {});
+        const node = el('<div class="cp-need-form">' +
+          '<label class="field"><span>الصنف</span><input id="cp-need-quality" list="cp-quality-options" value="' + esc(current.quality || '') + '" placeholder="اكتب الصنف أو اختره" required></label>' +
+          '<datalist id="cp-quality-options">' + [...new Set((App.state.products || []).map((p) => App.productFamily(p.quality)).filter(Boolean))].map((v) => '<option value="' + esc(v) + '"></option>').join('') + '</datalist>' +
+          '<label class="field"><span>الجرام</span><input id="cp-need-gsm" type="number" min="1" step="any" value="' + esc(current.gsm || '') + '" required></label>' +
+          '<label class="field"><span>المقاس</span><input id="cp-need-size" type="number" min="1" step="any" value="' + esc(current.size || '') + '" required></label>' +
+          '<label class="field"><span>الكمية المطلوبة بالطن</span><input id="cp-need-tons" type="number" min="0" step="0.001" value="' + esc(current.targetTons == null ? '' : current.targetTons) + '"></label>' +
+          '<label class="field"><span>عدد البكر المطلوب</span><input id="cp-need-bales" type="number" min="0" step="1" value="' + esc(current.targetBales == null ? '' : current.targetBales) + '"></label>' +
+          '<label class="field"><span>ملاحظات</span><input id="cp-need-notes" value="' + esc(current.notes || '') + '"></label>' +
+          '<div class="form-error" id="cp-need-error"></div><div class="confirm-actions"><button class="btn btn-primary" id="cp-need-save">حفظ</button><button class="btn btn-ghost" id="cp-need-cancel">إلغاء</button></div></div>');
+        openModal(node, { title: editIndex == null ? 'إضافة احتياج شهري' : 'تعديل الاحتياج الشهري' });
+        node.querySelector('#cp-need-cancel').addEventListener('click', closeModal);
+        node.querySelector('#cp-need-save').addEventListener('click', async () => {
+          const quality = node.querySelector('#cp-need-quality').value.trim();
+          const gsm = Number(node.querySelector('#cp-need-gsm').value);
+          const size = Number(node.querySelector('#cp-need-size').value);
+          const targetTons = Number(node.querySelector('#cp-need-tons').value) || 0;
+          const targetBales = Number(node.querySelector('#cp-need-bales').value) || 0;
+          if (!quality || !(gsm > 0) || !(size > 0) || targetTons < 0 || targetBales < 0) {
+            node.querySelector('#cp-need-error').textContent = 'أكمل الصنف والجرام والمقاس وأدخل كميات صحيحة.';
+            return;
+          }
+          const latest = await readNeeds(); const list = Array.isArray(latest[monthKey()]) ? latest[monthKey()] : [];
+          const item = { id: current.id || ('need-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8)), quality, gsm, size, targetTons, targetBales, notes: node.querySelector('#cp-need-notes').value.trim(), updatedAt: new Date().toISOString() };
+          if (editIndex == null) list.push(item); else list[editIndex] = item;
+          latest[monthKey()] = list;
+          await global.DB.setSetting(NEEDS_KEY, latest);
+          closeModal(); drawNeeds();
+        });
+      }
+      host.querySelector('#cp-need-add').addEventListener('click', async () => {
+        const allNeeds = await readNeeds(); openNeedForm(allNeeds[monthKey()] || [], null);
+      });
+      needsMonth.addEventListener('change', drawNeeds);
+      host.querySelector('#cp-needs-copy').addEventListener('click', async () => {
+        const [year, month] = needsMonth.value.split('-').map(Number);
+        const previous = new Date(year, month - 2, 1);
+        const previousKey = previous.getFullYear() + '-' + String(previous.getMonth() + 1).padStart(2, '0');
+        const latest = await readNeeds();
+        if ((latest[monthKey()] || []).length) {
+          toast('الشهر الحالي يحتوي على احتياجات بالفعل؛ احذفها أو عدّلها يدويًا قبل النسخ.', 'info'); return;
+        }
+        latest[monthKey()] = (latest[customerKey(name) + '|' + previousKey] || []).map((x) => Object.assign({}, x, { id: 'need-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7) }));
+        await global.DB.setSetting(NEEDS_KEY, latest); drawNeeds();
+      });
+      drawNeeds();
       host.querySelector('#cp-clear').addEventListener('click', () => {
         host.querySelector('#cp-from').value = '';
         host.querySelector('#cp-to').value = '';

@@ -39,7 +39,7 @@
 
   /* ================= 1) تسجيل البكر (إضافة رول جديد) ================= */
   function renderReelsAdd(host) {
-    const families = ['تست لينر معالج', 'توب لاينر'];
+    const families = App.productFamilies();
     host.innerHTML = `
       <div class="page-head"><h2>${ar() ? 'تسجيل البكر — إضافة رول جديد' : 'Register reels — new roll'}</h2>
         <div class="head-actions"><button class="btn btn-ghost" id="ra-back">← ${ar() ? 'إدارة الرولات' : 'Rolls'}</button></div></div>
@@ -541,7 +541,7 @@
         toast(ar() ? 'لا يمكن تعديل بكرة مصروفة — تعديلها يفسد بيانات الصرف. عدّل إذن الصرف أولًا.' : 'dispatched reel is locked', 'err');
         return;
       }
-      const families = ['تست لينر معالج', 'توب لاينر'];
+      const families = App.productFamilies();
       const node = el(`<div class="edit-reel-form">
         <div class="form-grid">
           <label class="field"><span>${ar() ? 'رقم البكرة' : 'Reel no.'} *</span>

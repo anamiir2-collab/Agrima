@@ -153,7 +153,7 @@
       lastModel = {
         title:'تقرير الإنتاج الشهري',
         subtitle:['الفترة: '+periodLabel, 'نطاق الأكواد: من '+firstCode+' إلى '+lastCode, 'الشركة: '+App.companyName()],
-        summary:['إجمالي الإنتاج: '+fmt(productionTons,3)+' طن ('+fmt(productionBales)+' بكرة)','إجمالي الصرف المعتمد: '+fmt(ton(shippedKg),3)+' طن ('+fmt(shippedBales)+' بكرة)','الفرق: '+fmt(closingTons,3)+' طن'],
+        summary:['إجمالي الإنتاج: '+fmt(productionTons,3)+' طن ('+fmt(productionBales)+' بكرة)','إجمالي الصرف المعتمد: '+fmt(ton(shippedKg),3)+' طن ('+fmt(shippedBales)+' بكرة)','الفرق بين الإنتاج والصرف (الإنتاج − الصرف): '+fmt(closingTons,3)+' طن','المتبقي بعد الصرف: '+fmt(closingTons,3)+' طن'],
         headers:['النوع','الصنف / العميل','المقاس / الجرام','عدد البكر','الوزن (طن)','ملاحظات'],
         rows:[
           ...byProduct.map(x=>['إنتاج',x.quality,fmt(x.size)+' / '+fmt(x.gsm),fmt(x.bales),fmt(ton(x.kg),3),fmt(x.rolls.size)+' رول']),

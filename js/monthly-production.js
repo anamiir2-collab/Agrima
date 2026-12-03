@@ -42,7 +42,7 @@
         <button class="btn btn-primary" id="mp-refresh">عرض التقرير</button>
       </div>
       <div id="mp-content"></div>`;
-    let lastModel = null;
+    let lastModel = null, lastPrintHtml = '';
     const content = host.querySelector('#mp-content');
     let buildRequest = 0;
     const build = async () => {
@@ -143,7 +143,7 @@
           <tfoot><tr><th colspan="2">الإجمالي</th><th>${fmt(productionBales)}</th><th>${fmt(productionKg,2)}</th><th>${fmt(productionTons,3)}</th><th>${fmt(productionRollCount)}</th></tr></tfoot></table></div>
         </div>
         <div class="card mp-section">
-          <div class="mp-section-head"><h3>تحميلات العملاء</h3><span>إجمالي تحميل كل عميل خلال الفترة — جميع الجرامات والأصناف مجمعة</span></div>
+          <div class="mp-section-head"><h3>الصرف حسب العميل</h3><span>إجمالي الصرف الفعلي المعتمد لكل عميل خلال الفترة — جميع الجرامات والأصناف مجمعة</span></div>
           <div class="table-wrap"><table><thead><tr><th>العميل</th><th>عدد البكر المحمّلة</th><th>الوزن (كجم)</th><th>الوزن (طن)</th><th>مصدر الوزن</th></tr></thead>
           <tbody>${shipRows.length?shipRows.map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="5" class="muted">لا توجد أذون صرف معتمدة خلال الفترة</td></tr>'}</tbody>
           <tfoot><tr><th>الإجمالي</th><th>${fmt(shippedBales)}</th><th>${fmt(shippedKg,2)}</th><th>${fmt(ton(shippedKg),3)}</th><th></th></tr></tfoot></table></div>
@@ -153,14 +153,40 @@
       lastModel = {
         title:'تقرير الإنتاج الشهري',
         subtitle:['الفترة: '+periodLabel, 'نطاق الأكواد: من '+firstCode+' إلى '+lastCode, 'الشركة: '+App.companyName()],
-        summary:['إجمالي الإنتاج: '+fmt(productionTons,3)+' طن ('+fmt(productionBales)+' بكرة)','إجمالي الصرف المعتمد: '+fmt(ton(shippedKg),3)+' طن ('+fmt(shippedBales)+' بكرة)','الفرق بين الإنتاج والصرف (الإنتاج − الصرف): '+fmt(closingTons,3)+' طن','المتبقي بعد الصرف: '+fmt(closingTons,3)+' طن'],
-        headers:['النوع','الصنف / العميل','الجرام / التفاصيل','عدد البكر','الوزن (كجم)','الوزن (طن)','ملاحظات'],
+        summary:['إجمالي الإنتاج: '+fmt(productionTons,3)+' طن ('+fmt(productionBales)+' بكرة)','إجمالي الصرف المعتمد: '+fmt(ton(shippedKg),3)+' طن ('+fmt(shippedBales)+' بكرة)','الفرق بين الإنتاج والصرف (الإنتاج − الصرف): '+fmt(closingTons,3)+' طن','نسبة الصرف إلى الإنتاج: '+(productionTons>0?fmt((ton(shippedKg)/productionTons)*100,1):'0')+'%'],
+        headers:['القسم','الصنف / العميل','الجرام / التفاصيل','عدد البكر','الوزن (كجم)','الوزن (طن)','ملاحظات'],
         rows:[
           ...byProduct.map(x=>['إنتاج',x.quality,fmt(x.gsm)+' جرام',fmt(x.bales),fmt(x.kg,2),fmt(ton(x.kg),3),fmt(x.rolls.size)+' رول']),
-          ...byCustomer.map(x=>['تحميل عميل',x.customer,'كل الجرامات والأصناف',fmt(x.bales),fmt(x.kg,2),fmt(ton(x.kg),3),x.estimated?'وزن تقديري':'وزن فعلي'])
+          ...byCustomer.map(x=>['صرف فعلي معتمد',x.customer,'جميع الجرامات والأصناف',fmt(x.bales),fmt(x.kg,2),fmt(ton(x.kg),3),x.estimated?'وزن تقديري':'وزن فعلي'])
         ],
         totalsRow:['الإجمالي','', '',fmt(productionBales)+' إنتاج / '+fmt(shippedBales)+' صرف',fmt(productionKg,2)+' / '+fmt(shippedKg,2),fmt(productionTons,3)+' / '+fmt(ton(shippedKg),3),'طن إنتاج / طن صرف']
       };
+      const prodPrintRows = byProduct.map(x=>'<tr><td>'+esc(x.quality)+'</td><td>'+fmt(x.gsm)+'</td><td>'+fmt(x.bales)+'</td><td>'+fmt(x.kg,2)+'</td><td>'+fmt(ton(x.kg),3)+'</td><td>'+fmt(x.rolls.size)+'</td></tr>').join('');
+      const issuePrintRows = byCustomer.map(x=>'<tr><td>'+esc(x.customer)+'</td><td>'+fmt(x.bales)+'</td><td>'+fmt(x.kg,2)+'</td><td>'+fmt(ton(x.kg),3)+'</td><td>'+(x.estimated?'تقديري':'فعلي')+'</td></tr>').join('');
+      lastPrintHtml = `
+        <div class="mp-print-page">
+          <header class="mp-print-head"><h1>${esc(App.companyName())}</h1><h2>تقرير الإنتاج الشهري</h2>
+            <div>${esc(periodLabel)} — من كود ${esc(firstCode)} إلى كود ${esc(lastCode)}</div>
+          </header>
+          <div class="mp-print-summary">
+            <div><b>إجمالي الإنتاج</b><strong>${fmt(productionTons,3)} طن</strong><span>${fmt(productionBales)} بكرة</span></div>
+            <div><b>إجمالي الصرف المعتمد</b><strong>${fmt(ton(shippedKg),3)} طن</strong><span>${fmt(shippedBales)} بكرة</span></div>
+            <div><b>الفرق بين الإنتاج والصرف</b><strong>${fmt(closingTons,3)} طن</strong><span>الإنتاج − الصرف</span></div>
+          </div>
+          <section class="mp-print-section"><h3>أولاً: الإنتاج حسب الصنف والجرام</h3>
+            <table><thead><tr><th>الصنف</th><th>الجرام</th><th>عدد البكر</th><th>الوزن (كجم)</th><th>الوزن (طن)</th><th>عدد الرولات</th></tr></thead>
+            <tbody>${prodPrintRows||'<tr><td colspan="6">لا توجد بيانات إنتاج خلال الفترة</td></tr>'}</tbody>
+            <tfoot><tr><th colspan="2">إجمالي الإنتاج</th><th>${fmt(productionBales)}</th><th>${fmt(productionKg,2)}</th><th>${fmt(productionTons,3)}</th><th>${fmt(productionRollCount)}</th></tr></tfoot></table>
+          </section>
+          <section class="mp-print-section"><h3>ثانياً: الصرف الفعلي حسب العميل (أذون الصرف المعتمدة فقط)</h3>
+            <table><thead><tr><th>العميل</th><th>عدد البكر المصروفة</th><th>الوزن (كجم)</th><th>الوزن (طن)</th><th>مصدر الوزن</th></tr></thead>
+            <tbody>${issuePrintRows||'<tr><td colspan="5">لا توجد أذون صرف معتمدة خلال الفترة</td></tr>'}</tbody>
+            <tfoot><tr><th>إجمالي الصرف</th><th>${fmt(shippedBales)}</th><th>${fmt(shippedKg,2)}</th><th>${fmt(ton(shippedKg),3)}</th><th></th></tr></tfoot></table>
+          </section>
+          ${estimatedLines?'<p class="mp-print-note">تنبيه: '+fmt(estimatedLines)+' سطر صرف وزنه تقديري لعدم تسجيل وزن فعلي.</p>':''}
+          <footer class="mp-print-footer">AMIRIX | Smart Paper Manufacturing ERP — All Rights Reserved © 2026</footer>
+        </div>`;
+
     };
     const exportExcel = () => {
       if (!lastModel) build();
@@ -184,8 +210,14 @@
     host.querySelector('#mp-to-code').addEventListener('change',build);
     host.querySelector('#mp-excel').addEventListener('click',exportExcel);
     host.querySelector('#mp-print').addEventListener('click',()=>{
-      if (!lastModel) build();
-      if (lastModel) App.printModel(lastModel);
+      if (!lastModel) { build(); return; }
+      let root = document.getElementById('mp-print-root');
+      if (!root) { root = document.createElement('div'); root.id = 'mp-print-root'; document.body.appendChild(root); }
+      root.innerHTML = lastPrintHtml;
+      document.body.classList.add('mp-printing');
+      const cleanup = () => { document.body.classList.remove('mp-printing'); root.innerHTML = ''; window.removeEventListener('afterprint', cleanup); };
+      window.addEventListener('afterprint', cleanup);
+      window.print();
     });
     build();
   }

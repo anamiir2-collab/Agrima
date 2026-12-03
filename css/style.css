@@ -1705,3 +1705,26 @@ body.modal-open { overflow: hidden; }
 @media print {
   .cp-summary, .cp-info, .cp-filters { display: none !important; }
 }
+
+
+/* AMIRIX customer file — monthly needs, contact details */
+.cp-needs-card, .cp-contact-card { margin-top: 14px; }
+.cp-needs-toolbar { display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap; margin:12px 0; }
+.cp-needs-toolbar .field { width:min(190px,100%); margin:0; }
+.cp-needs-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; margin:12px 0; }
+.cp-need-stat { display:flex; flex-direction:column; gap:6px; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--surface, #fff); min-width:0; }
+.cp-need-stat span { color:var(--muted); font-size:.78rem; }
+.cp-need-stat strong { font-size:1.05rem; color:var(--text); }
+.cp-need-warning { grid-column:1/-1; color:#8a5a13; background:#fff8e8; border:1px solid #ead7a8; padding:9px 12px; border-radius:9px; font-size:.82rem; }
+.cp-contact-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.cp-contact-grid > div { display:flex; flex-direction:column; gap:5px; min-width:0; overflow-wrap:anywhere; }
+.cp-edit-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.cp-need-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.cp-need-form .form-error, .cp-need-form .confirm-actions { grid-column:1/-1; }
+.cp-needs-card .data-table { min-width:850px; }
+@media(max-width:760px) {
+  .cp-needs-stats { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+  .cp-contact-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .cp-edit-grid, .cp-need-form { grid-template-columns:1fr; }
+}
+@media print { .cp-needs-toolbar, #cp-need-add, #cp-needs-copy, #cp-edit-contact { display:none !important; } }

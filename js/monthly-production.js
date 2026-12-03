@@ -209,8 +209,9 @@
     host.querySelector('#mp-from-code').addEventListener('change',build);
     host.querySelector('#mp-to-code').addEventListener('change',build);
     host.querySelector('#mp-excel').addEventListener('click',exportExcel);
-    host.querySelector('#mp-print').addEventListener('click',()=>{
-      if (!lastModel) { build(); return; }
+    host.querySelector('#mp-print').addEventListener('click',async()=>{
+      if (!lastModel) await build();
+      if (!lastModel || !lastPrintHtml) return;
       let root = document.getElementById('mp-print-root');
       if (!root) { root = document.createElement('div'); root.id = 'mp-print-root'; document.body.appendChild(root); }
       root.innerHTML = lastPrintHtml;

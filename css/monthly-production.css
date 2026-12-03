@@ -28,3 +28,12 @@
 .mp-code-range strong{font-size:1.15rem;font-weight:800;direction:ltr;text-align:right}
 .mp-code-range p{grid-column:1/-1;margin:4px 0 0;font-weight:700;text-align:center}
 @media(max-width:520px){.mp-code-range{padding:10px;gap:8px}.mp-code-range strong{font-size:1rem}}
+
+/* Daily production / approved dispatch comparison */
+.dpc-filter{align-items:end}
+.dpc-difference{border-color:var(--border)}
+.dpc-diff-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.dpc-diff-grid>div{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2,var(--surface))}
+.dpc-diff-grid span{font-size:.82rem;color:var(--muted)}
+.dpc-diff-grid strong{font-size:1.05rem;font-weight:800}
+@media(max-width:700px){.dpc-filter .field{min-width:145px;flex:1}.dpc-diff-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

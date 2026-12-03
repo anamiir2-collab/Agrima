@@ -620,7 +620,7 @@
           <label class="field"><span>${t('gsm')} *</span>
             <input class="l-gsm" type="number" min="1" step="any" list="bi-gsm-list" placeholder="125" value="${esc(d0.gsm == null ? '' : d0.gsm)}"></label>
           <label class="field"><span>${t('quality')} *</span>
-            <select class="l-quality">${families.map((f) => `<option value="${esc(f)}" ${d0.quality === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
+            <select class="l-quality">${families.map((f) => `<option value="${esc(App.productStorageName(f))}" ${App.productStorageName(d0.quality) === App.productStorageName(f) ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
           <label class="field"><span>${ar() ? 'وزن بكرة (اختياري — يُستخدم إن لم تحدد بكر)' : 'Bale weight (optional)'}</span>
             <input class="l-weight" type="number" min="0.001" step="0.001" placeholder="${ar() ? 'تقديري إن تُرك فارغًا' : ''}" value="${esc(d0.weight == null ? '' : d0.weight)}"></label>
           <div class="field"><span>&nbsp;</span>

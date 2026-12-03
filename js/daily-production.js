@@ -42,6 +42,8 @@
       const totalBales=all.reduce((s,r)=>s+(Number(r.totalBales)||0),0);
       host.innerHTML=`
         <div class="page-head"><h2>تقارير الإنتاج اليومية</h2><div class="head-actions">
+          <button class="btn btn-ghost" id="dp-compare" type="button">مقارنة الإنتاج والصرف</button>
+          <button class="btn btn-ghost" id="dp-settings" type="button">إعداد المقاسات والعملاء</button>
           <button class="btn btn-primary" id="dp-new">+ إنشاء تقرير جديد</button>
           </div></div>
         <div class="dp-summary-grid">
@@ -65,6 +67,7 @@
       };
       host.querySelector('#dp-search').addEventListener('input',paint);paint();
       host.querySelector('#dp-new').addEventListener('click',()=>form(null));
+      host.querySelector('#dp-compare').addEventListener('click',()=>App.navigate('daily-production-comparison'));
       host.querySelector('#dp-settings').addEventListener('click',settingsView);
     };
     async function form(id){

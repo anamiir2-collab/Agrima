@@ -252,7 +252,7 @@
           const duplicate = all.find((x) => customerKey(x.name) === customerKey(newName) && (!rec || x.id !== rec.id));
           if (duplicate) { node.querySelector('#cp-error').textContent = ar() ? 'الاسم موجود بالفعل' : 'Name already exists'; return; }
           if (rec) await global.DB.put('customers', Object.assign({}, rec, { name: newName, notes, aliases: [...new Set([...(rec.aliases || []), ...(rec.name !== newName ? [rec.name] : [])])], updatedAt: new Date().toISOString() }));
-          else await global.DB.add('customers', { name: newName, notes, source: 'manual', createdAt: new Date().toISOString() });
+          else await global.DB.add('customers', { name: newName, notes, aliases: newName !== name ? [name] : [], source: 'manual', createdAt: new Date().toISOString() });
           saveSelected(newName);
           closeModal();
           App.navigate('customer-profile');

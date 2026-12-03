@@ -10,7 +10,23 @@
   const { el, esc, fmtNum, fmtDate, toast, confirmDialog, openModal, closeModal, t } = UI;
   const PROFILE_KEY = 'amirix_customer_profile_selected';
   const ar = () => UI.getLang() === 'ar';
-  const customerKey = (name) => App.canonicalCustomer(String(name || '').trim());
+  let customerAliases = new Map();
+  const customerKey = (name) => {
+    const key = App.canonicalCustomer(String(name || '').trim());
+    return customerAliases.get(key) || key;
+  };
+  const indexCustomerAliases = (records) => {
+    customerAliases = new Map();
+    (records || []).forEach((c) => {
+      const canonical = App.canonicalCustomer(String(c.name || '').trim());
+      if (!canonical) return;
+      customerAliases.set(canonical, canonical);
+      (Array.isArray(c.aliases) ? c.aliases : []).forEach((alias) => {
+        const old = App.canonicalCustomer(String(alias || '').trim());
+        if (old) customerAliases.set(old, canonical);
+      });
+    });
+  };
   const isRealCustomer = (name) => !!name && name !== 'الإنتاج' && name !== 'رصيد اول المدة';
   const readSelected = () => {
     try { return global.localStorage.getItem(PROFILE_KEY) || ''; } catch (e) { return ''; }
@@ -58,8 +74,10 @@
     docs.forEach((d) => { if (isRealCustomer(customerKey(d.customer))) names.add(customerKey(d.customer)); });
 
     global.DB.getAll('customers').then((saved) => {
+      indexCustomerAliases(saved);
       saved.forEach((c) => { if (isRealCustomer(customerKey(c.name))) names.add(customerKey(c.name)); });
-      const records = [...names].sort((a, b) => a.localeCompare(b, 'ar')).map((name) => {
+      const normalizedNames = new Set([...names].map(customerKey));
+      const records = [...normalizedNames].sort((a, b) => a.localeCompare(b, 'ar')).map((name) => {
         const rec = saved.find((c) => customerKey(c.name) === name) || null;
         return Object.assign({ name, rec }, activityFor(name, data, docs));
       });
@@ -98,7 +116,7 @@
             if (!name) { err.textContent = ar() ? 'اسم العميل مطلوب' : 'Customer name is required'; return; }
             const duplicate = all.find((c) => customerKey(c.name) === customerKey(name) && (!cur || c.id !== cur.id));
             if (duplicate) { err.textContent = ar() ? 'العميل موجود بالفعل' : 'Customer already exists'; return; }
-            if (cur) await global.DB.put('customers', Object.assign({}, cur, { name, notes, updatedAt: new Date().toISOString() }));
+            if (cur) await global.DB.put('customers', Object.assign({}, cur, { name, notes, aliases: [...new Set([...(cur.aliases || []), ...(cur.name !== name ? [cur.name] : [])])], updatedAt: new Date().toISOString() }));
             else await global.DB.add('customers', { name, notes, source: 'manual', createdAt: new Date().toISOString() });
             closeModal();
             toast(ar() ? 'تم حفظ بيانات العميل' : 'Customer saved', 'ok');
@@ -162,7 +180,8 @@
     const data = reservationData();
     const docs = vouchers();
     global.DB.getAll('customers').then((saved) => {
-      const rec = saved.find((c) => customerKey(c.name) === customerKey(name)) || null;
+      indexCustomerAliases(saved);
+      const rec = saved.find((c) => customerKey(c.name) === customerKey(name) || (c.aliases || []).some((x) => customerKey(x) === customerKey(name))) || null;
       const a = activityFor(name, data, docs);
       const reservationRows = [];
       a.reservations.forEach((r) => (r.items || []).forEach((it) => reservationRows.push({
@@ -232,7 +251,7 @@
           const all = await global.DB.getAll('customers');
           const duplicate = all.find((x) => customerKey(x.name) === customerKey(newName) && (!rec || x.id !== rec.id));
           if (duplicate) { node.querySelector('#cp-error').textContent = ar() ? 'الاسم موجود بالفعل' : 'Name already exists'; return; }
-          if (rec) await global.DB.put('customers', Object.assign({}, rec, { name: newName, notes, updatedAt: new Date().toISOString() }));
+          if (rec) await global.DB.put('customers', Object.assign({}, rec, { name: newName, notes, aliases: [...new Set([...(rec.aliases || []), ...(rec.name !== newName ? [rec.name] : [])])], updatedAt: new Date().toISOString() }));
           else await global.DB.add('customers', { name: newName, notes, source: 'manual', createdAt: new Date().toISOString() });
           saveSelected(newName);
           closeModal();

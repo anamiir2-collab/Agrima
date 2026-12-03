@@ -197,7 +197,7 @@
       host.innerHTML =
         '<div class="page-head"><div><div class="muted small">' + (ar() ? 'ملف متابعة العميل' : 'Customer activity profile') + '</div><h2>' + esc(name) + '</h2></div>' +
         '<div class="head-actions"><button class="btn btn-ghost" id="cp-back">← ' + (ar() ? 'كل العملاء' : 'All customers') + '</button>' +
-        '<button class="btn btn-primary" id="cp-print">طباعة كشف المتابعة</button></div></div>' +
+        '<button class="btn btn-ghost" id="cp-export">تصدير Excel</button><button class="btn btn-primary" id="cp-print">طباعة كشف المتابعة</button></div></div>' +
         '<section class="card cp-info"><div class="cp-info-main"><span class="muted small">ملف العميل</span><strong class="cp-customer-name">' + esc(name) + '</strong><span class="muted small">' + esc(rec && rec.notes ? rec.notes : 'لا توجد ملاحظات') + '</span></div>' +
           '<button class="btn btn-primary btn-sm" id="cp-edit">' + (ar() ? 'تعديل بيانات العميل' : 'Edit customer') + '</button></section>' +
         '<section class="card cp-contact-card"><div class="card-head-row"><h3>بيانات التواصل</h3><button class="btn btn-ghost btn-sm" id="cp-edit-contact">تعديل البيانات</button></div><div class="cp-contact-grid" id="cp-contact-grid"></div></section>' +
@@ -452,6 +452,28 @@
         host.querySelector('#cp-from').value = '';
         host.querySelector('#cp-to').value = '';
         drawTables();
+      });
+      host.querySelector('#cp-export').addEventListener('click', async () => {
+        if (!global.EXCEL || typeof global.EXCEL.exportReportAOA !== 'function') {
+          toast('تعذر تحميل أداة تصدير Excel.', 'err'); return;
+        }
+        const selectedYear = (analyticsMonth.value || new Date().toISOString().slice(0, 7)).slice(0, 4);
+        const allNeeds = await readNeeds();
+        const rows = Array.from({ length: 12 }, (_, i) => {
+          const month = selectedYear + '-' + String(i + 1).padStart(2, '0');
+          const targetRows = Array.isArray(allNeeds[customerKey(name) + '|' + month]) ? allNeeds[customerKey(name) + '|' + month] : [];
+          const target = targetRows.reduce((sum, row) => sum + (Number(row.targetTons) || 0), 0);
+          const monthDocs = docsRows.filter((d) => d.status === 'approved' && String(d.date || '').startsWith(month));
+          const actual = monthDocs.reduce((sum, d) => sum + (Number(d.totalWeightKg) || 0), 0) / 1000;
+          const bales = monthDocs.reduce((sum, d) => sum + (Number(d.totalRolls) || 0), 0);
+          return [month, target, actual, target - actual, bales];
+        });
+        const totals = rows.reduce((sum, row) => sum.map((v, i) => v + (Number(row[i + 1]) || 0)), [0, 0, 0, 0]);
+        global.EXCEL.exportReportAOA('تحليل تحميلات العميل — ' + name + ' — ' + selectedYear,
+          ['الشهر', 'المستهدف (طن)', 'التحميل الفعلي (طن)', 'المتبقي (طن)', 'عدد البكر'],
+          rows, ['الإجمالي', totals[0], totals[1], totals[2], totals[3]],
+          'تحليل_تحميلات_' + selectedYear);
+        toast('تم تجهيز تقرير Excel للعميل.', 'ok');
       });
       host.querySelector('#cp-print').addEventListener('click', () => {
         const f = host.querySelector('#cp-from').value;

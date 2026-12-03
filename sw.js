@@ -6,7 +6,7 @@
    ========================================================================= */
 'use strict';
 
-const CACHE = 'amirix-v60-monthly-outlog';
+const CACHE = 'amirix-v61-monthly-outlog-fix';
 
 const PRECACHE = [
   './',

@@ -71,7 +71,7 @@
   /* ---------------- shared helpers ---------------- */
 
   /* أصناف الورق قابلة للإدارة من شاشة «إدارة الأصناف» — لا توجد قائمة ثابتة داخل النماذج. */
-  const DEFAULT_PRODUCT_FAMILIES = ['تست لينر', 'توب لاينر', 'فلوس فاخر'];
+  const DEFAULT_PRODUCT_FAMILIES = ['تست لينر', 'توب لاينر', 'فلوت فاخر'];
   App.productFamilies = function (includeInactive = false) {
     const rows = Array.isArray(App.state.settings.productFamilies) ? App.state.settings.productFamilies : [];
     return rows.map((x) => typeof x === 'string' ? { name: x, active: true } : x)
@@ -194,7 +194,19 @@
       App.state.settings.productFamilies = DEFAULT_PRODUCT_FAMILIES.map((name) => ({ name, active: true }));
       await global.DB.setSetting('productFamilies', App.state.settings.productFamilies);
     }
+    /* تصحيح الاسم الافتراضي الذي أُدخل بالخطأ مع الحفاظ على السجلات القديمة المرتبطة به. */
+    const productRows = App.state.settings.productFamilies.map((x) => typeof x === 'string' ? { name: x, active: true } : Object.assign({}, x));
+    let productTypesChanged = false;
+    productRows.forEach((x) => { if (x.name === 'فلوس فاخر') { x.name = 'فلوت فاخر'; productTypesChanged = true; } });
+    if (productTypesChanged) {
+      App.state.settings.productFamilies = productRows;
+      await global.DB.setSetting('productFamilies', productRows);
+    }
     App.state.settings.productAliases = await global.DB.getSetting('productAliases', {});
+    if (productTypesChanged) {
+      App.state.settings.productAliases = Object.assign({}, App.state.settings.productAliases, { 'فلوس فاخر': 'فلوت فاخر' });
+      await global.DB.setSetting('productAliases', App.state.settings.productAliases);
+    }
     App.state.settings.companyName = await global.DB.getSetting('companyName', '');
     App.state.settings.lang = await global.DB.getSetting('lang', 'ar');
     const wf = await global.DB.getSetting('weightFactor', 7.5);

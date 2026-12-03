@@ -35,6 +35,15 @@
     return reservationRows(from,to).filter(r=>key(r.quality,r.gsm,r.size,r.customer)===key(row.quality,row.gsm,row.size,row.customer))
       .reduce((s,r)=>s+Math.max(0,Number(r.qty)||0),0);
   }
+  function matchingReservationRows(quality,gsm,from='',to=''){
+    const grouped=new Map();
+    reservationRows(from,to).filter(r=>norm(App.productFamily(r.quality||''))===norm(quality)&&Number(r.gsm)===Number(gsm)).forEach(r=>{
+      const customer=norm(r.customer), size=Number(r.size)||0, k=[customer.toLowerCase(),size].join('|');
+      if(!grouped.has(k))grouped.set(k,{customer,size,gsm:Number(gsm),quality,qty:0});
+      grouped.get(k).qty+=Math.max(0,Number(r.qty)||0);
+    });
+    return [...grouped.values()].sort((a,b)=>a.size-b.size||a.customer.localeCompare(b.customer,'ar'));
+  }
   function render(host){
     let editId=null, mode='list';
     const draw=()=>{
@@ -91,6 +100,10 @@
           <label class="dp-sort-control"><span>ترتيب المقاس</span><select id="dp-size-sort" aria-label="ترتيب المقاس"><option value="asc">من الأصغر إلى الأكبر ↑</option><option value="desc">من الأكبر إلى الأصغر ↓</option></select></label>
           <button type="button" class="btn btn-ghost btn-sm" id="dp-refresh">تحديث من الرولات والبكر</button></div></div>
         <div id="dp-source-summary" class="muted small" style="margin:8px 0">يتم جلب الإنتاج الفعلي من تسجيل الرولات والبكر.</div><div id="dp-lines"></div>
+        <div class="dp-reservations-section" style="margin-top:16px">
+          <div class="card-head-row"><strong>حجوزات العملاء في التاريخ المحدد</strong><span class="muted small">مطابقة للتاريخ والجرام والصنف</span></div>
+          <div id="dp-reservations"></div>
+        </div>
         <div class="dp-total-box"><div><span class="muted small">إجمالي عدد البكر (تلقائي)</span><strong id="dp-count">0</strong></div>
           <label class="field"><span>إجمالي الإنتاج بالطن (محسوب من أوزان البكر)</span><input type="number" min="0" step="0.001" id="dp-total" required readonly value="${esc(old?old.totalProduction:'')}"></label></div>
         <div class="form-actions"><button class="btn btn-primary" type="submit">حفظ التقرير</button><button class="btn btn-ghost" type="button" id="dp-cancel">إلغاء</button></div>
@@ -152,14 +165,24 @@
           // Preserve manually added report-only rows; actual rows always come from registered reels.
           prior.filter(x=>x.manual).forEach(x=>grouped.set('manual|'+key(q,g,x.size,x.customer),{quality:q,gsm:g,size:Number(x.size)||0,customer:x.customer||'',count:Number(x.count)||0,manual:true,weightKg:0}));
           const rows=[...grouped.values()];
+          const reservations=matchingReservationRows(q,g,from,to);
           const actualWeight=matches.reduce((sum,r)=>sum+(Number(r.weight)||0),0);
           const totalInput=host.querySelector('#dp-total');
           if(totalInput)totalInput.value=(actualWeight/1000).toFixed(3);
           renderLines(rows);
+          renderReservationLines(reservations);
           const actualCount=matches.length;
+          const reservedCount=reservations.reduce((sum,r)=>sum+(Number(r.qty)||0),0);
           const hint=host.querySelector('#dp-source-summary');
-          if(hint)hint.textContent='تم جلب '+fmt(actualCount)+' بكرة من تسجيل الرولات والبكر، بإجمالي وزن '+fmt(actualWeight,2)+' كجم.';
+          if(hint)hint.textContent='الإنتاج الفعلي: '+fmt(actualCount)+' بكرة بوزن '+fmt(actualWeight,2)+' كجم. حجوزات العملاء المطابقة للفترة: '+fmt(reservedCount)+' بكرة.';
         }catch(error){console.warn('تعذر قراءة الإنتاج المسجل من الرولات والبكر',error);UI.toast('تعذر تحميل بيانات الرولات والبكر','err');}
+      };
+      const renderReservationLines=(rows)=>{
+        const box=host.querySelector('#dp-reservations');
+        if(!box)return;
+        const total=rows.reduce((sum,x)=>sum+(Number(x.qty)||0),0);
+        box.innerHTML=`<div class="dp-table-wrap"><table class="dp-table"><thead><tr><th>اسم العميل</th><th>المقاس</th><th>الجرام</th><th>عدد البكر المحجوزة</th></tr></thead><tbody>${rows.length?rows.map(x=>`<tr><td>${esc(x.customer)}</td><td>${fmt(x.size)}</td><td>${fmt(x.gsm)}</td><td><strong>${fmt(x.qty)}</strong></td></tr>`).join(''):'<tr><td colspan="4" class="muted">لا توجد حجوزات مطابقة للتاريخ والجرام والصنف المحدد.</td></tr>'}</tbody><tfoot><tr><td colspan="3">إجمالي الحجوزات</td><td>${fmt(total)}</td></tr></tfoot></table></div>`;
+        box.dataset.rows=JSON.stringify(rows);
       };
       const renderLines=(rows)=>{
         const direction=host.querySelector('#dp-size-sort')?.value||'asc';
@@ -209,7 +232,7 @@
         if(linesData.some(x=>!Number.isFinite(x.count)||x.count<0)){UI.toast('راجع أعداد البكر في الجدول','err');return;}
         const fromDate=host.querySelector('#dp-from-date').value,toDate=host.querySelector('#dp-to-date').value;
         if(!fromDate||!toDate||fromDate>toDate){UI.toast('حدد فترة صحيحة: تاريخ البداية يجب ألا يتجاوز تاريخ النهاية','err');return;}
-        const rec={id:old?old.id:uid(),date:fromDate,fromDate,toDate,quality:q,gsm:g,fromCode:host.querySelector('#dp-from').value.trim(),toCode:host.querySelector('#dp-to').value.trim(),lines:linesData,totalBales:linesData.reduce((s,x)=>s+Number(x.count||0),0),totalProduction:Number(host.querySelector('#dp-total').value),updatedAt:new Date().toISOString(),createdAt:old?old.createdAt:new Date().toISOString()};
+        const rec={id:old?old.id:uid(),date:fromDate,fromDate,toDate,quality:q,gsm:g,fromCode:host.querySelector('#dp-from').value.trim(),toCode:host.querySelector('#dp-to').value.trim(),lines:linesData,reservationLines:JSON.parse(host.querySelector('#dp-reservations')?.dataset.rows||'[]'),totalBales:linesData.reduce((s,x)=>s+Number(x.count||0),0),totalProduction:Number(host.querySelector('#dp-total').value),updatedAt:new Date().toISOString(),createdAt:old?old.createdAt:new Date().toISOString()};
         const all=reports();const i=all.findIndex(x=>x.id===rec.id);if(i>=0)all[i]=rec;else all.push(rec);
         if(write(REPORTS_KEY,all)){UI.toast('تم حفظ تقرير الإنتاج');draw();}
       });
@@ -247,6 +270,7 @@
       <div id="dp-print-root" class="dp-report-sheet"><div class="dp-report-title"><h2 class="dp-company-name">${esc(company)}</h2><h3>تقرير الإنتاج</h3><b>${esc((r.fromDate||r.date)===(r.toDate||r.date)?UI.fmtDate(r.date):UI.fmtDate(r.fromDate)+' — '+UI.fmtDate(r.toDate))}</b></div>
       <div class="dp-report-meta"><div>الصنف: <b>${esc(r.quality)}</b></div><div>الجرام: <b>${fmt(r.gsm)}</b></div><div class="dp-code-range" style="grid-column:1/-1">نطاق أكواد الرولات: <b>من كود ${esc(r.fromCode||'—')} إلى كود ${esc(r.toCode||'—')}</b></div></div>
       <div class="dp-table-wrap"><table class="dp-table"><thead><tr><th>المقاس</th><th>الجرام</th><th>عدد البكر</th><th>الوزن (كجم)</th></tr></thead><tbody>${(r.lines||[]).map(x=>`<tr><td>${fmt(x.size)}</td><td>${fmt(x.gsm||r.gsm)}</td><td>${fmt(x.count)}</td><td>${fmt(x.weightKg||0,2)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="2">الإجمالي</td><td>${fmt(r.totalBales)}</td><td>${fmt((r.lines||[]).reduce((s,x)=>s+(Number(x.weightKg)||0),0),2)}</td></tr></tfoot></table></div>
+      ${(r.reservationLines||[]).length?`<h3 style="margin-top:18px">حجوزات العملاء في الفترة المحددة</h3><div class="dp-table-wrap"><table class="dp-table"><thead><tr><th>اسم العميل</th><th>المقاس</th><th>الجرام</th><th>عدد البكر المحجوزة</th></tr></thead><tbody>${r.reservationLines.map(x=>`<tr><td>${esc(x.customer)}</td><td>${fmt(x.size)}</td><td>${fmt(x.gsm||r.gsm)}</td><td>${fmt(x.qty)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="3">إجمالي الحجوزات</td><td>${fmt(r.reservationLines.reduce((s,x)=>s+(Number(x.qty)||0),0))}</td></tr></tfoot></table></div>`:''}
       <div class="dp-total-box"><div>إجمالي الإنتاج بالطن<strong>${fmt(r.totalProduction)}</strong></div><div>عدد البكر<strong>${fmt(r.totalBales)}</strong></div></div>
       ${manualBales?`<p class="muted small" style="margin:.6rem 0 0">يدوي داخل التقرير: ${fmt(manualBales)} بكرة مضافة يدويًا — لأغراض التقرير فقط، لا تدخل سجلات الإنتاج الفعلية ولا أرصدة المخزون.</p>`:''}</div>`;
       host.querySelector('#dp-back').addEventListener('click',draw);

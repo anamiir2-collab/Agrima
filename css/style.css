@@ -1737,3 +1737,42 @@ body.modal-open { overflow: hidden; }
   .cp-edit-grid, .cp-need-form { grid-template-columns:1fr; }
 }
 @media print { .cp-needs-toolbar, #cp-need-add, #cp-needs-copy, #cp-edit-contact { display:none !important; } }
+
+
+/* AMIRIX customer analytics dashboard */
+.cp-analytics { display:grid; gap:14px; margin:14px 0; }
+.cp-analytics-head { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.cp-analytics-head h3 { margin:0 0 4px; }
+.cp-analytics-head .field { width:min(190px,100%); margin:0; }
+.cp-summary { margin:0; }
+.cp-analytics .cp-stat { gap:5px; }
+.cp-analytics .cp-stat small { color:var(--muted); font-size:.78rem; }
+.cp-progress-wrap { padding:14px 16px; border:1px solid var(--line); border-radius:13px; background:var(--surface, #fff); }
+.cp-progress-label { display:flex; justify-content:space-between; gap:10px; margin-bottom:10px; }
+.cp-progress-label strong:last-child { color:var(--primary, #087E79); font-size:1.2rem; }
+.cp-progress-track { height:10px; overflow:hidden; border-radius:99px; background:var(--line); }
+.cp-progress-track span { display:block; height:100%; width:0; border-radius:inherit; background:#16877D; transition:width .25s ease; }
+.cp-progress-caption { color:var(--muted); font-size:.78rem; margin-top:7px; }
+.cp-chart-card { min-width:0; padding:16px; border:1px solid var(--line); border-radius:14px; background:var(--surface, #fff); }
+.cp-chart-title { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:10px; }
+.cp-chart-title h4, .cp-top-items h4 { margin:0 0 4px; }
+.cp-chart-legend { display:flex; align-items:center; gap:12px; flex-wrap:wrap; color:var(--muted); font-size:.78rem; }
+.cp-chart-legend span { display:flex; align-items:center; gap:6px; }
+.cp-chart-legend i { display:inline-block; width:10px; height:10px; border-radius:3px; }
+.cp-chart-legend i.target { background:#245B83; }
+.cp-chart-legend i.actual { background:#E07836; }
+.cp-chart-canvas { position:relative; height:300px; min-width:0; }
+.cp-top-items { min-width:0; padding:16px; border:1px solid var(--line); border-radius:14px; background:var(--surface, #fff); }
+.cp-top-items .data-table { min-width:620px; }
+@media(max-width:760px) {
+ .cp-analytics-head { align-items:stretch; }
+ .cp-analytics-head .field { width:100%; }
+ .cp-chart-card, .cp-top-items { padding:12px; }
+ .cp-chart-canvas { height:250px; }
+ .cp-chart-title { display:block; }
+ .cp-chart-legend { margin-top:10px; }
+}
+@media print {
+ .cp-analytics-head .field { display:none !important; }
+ .cp-chart-canvas { height:220px; }
+}

@@ -223,7 +223,7 @@
             <h3>بيان المبيعات حسب العميل</h3>
             <table>
               <thead><tr><th>العميل</th><th>عدد البكر المصروفة</th><th>الوزن (كجم)</th><th>الوزن (طن)</th></tr></thead>
-              <tbody>${byCustomer.map(x=>'<tr><td>'+esc(x.customer)+'</td><td>'+fmt(x.bales)+'</td><td>'+fmt(x.kg,2)+'</td><td>'+fmt(ton(x.kg),3)+'</td><td>'+(x.missingWeight?'غير مسجل بالكامل':'وزن فعلي مسجل')+'</td></tr>').join('')||'<tr><td colspan="4">لا توجد أذون صرف معتمدة خلال الفترة</td></tr>'}</tbody>
+              <tbody>${byCustomer.map(x=>'<tr><td>'+esc(x.customer)+'</td><td>'+fmt(x.bales)+'</td><td>'+fmt(x.kg,2)+'</td><td>'+fmt(ton(x.kg),3)+'</td></tr>').join('')||'<tr><td colspan="4">لا توجد أذون صرف معتمدة خلال الفترة</td></tr>'}</tbody>
               <tfoot><tr><th>إجمالي الصرف</th><th>${fmt(shippedBales)}</th><th>${fmt(shippedKg,2)}</th><th>${fmt(ton(shippedKg),3)}</th></tr></tfoot>
             </table>
           </section>

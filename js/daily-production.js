@@ -100,11 +100,7 @@
           <label class="dp-sort-control"><span>ترتيب المقاس</span><select id="dp-size-sort" aria-label="ترتيب المقاس"><option value="asc">من الأصغر إلى الأكبر ↑</option><option value="desc">من الأكبر إلى الأصغر ↓</option></select></label>
           <button type="button" class="btn btn-ghost btn-sm" id="dp-refresh">تحديث من الرولات والبكر</button></div></div>
         <div id="dp-source-summary" class="muted small" style="margin:8px 0">يتم جلب الإنتاج الفعلي من تسجيل الرولات والبكر.</div><div id="dp-lines"></div>
-        <div class="dp-reservations-section" style="margin-top:16px">
-          <div class="card-head-row"><strong>حجوزات العملاء في التاريخ المحدد</strong><span class="muted small">مطابقة للتاريخ والجرام والصنف</span></div>
-          <div id="dp-reservations"></div>
-        </div>
-        <div class="dp-total-box"><div><span class="muted small">إجمالي عدد البكر (تلقائي)</span><strong id="dp-count">0</strong></div>
+<div class="dp-total-box"><div><span class="muted small">إجمالي عدد البكر (تلقائي)</span><strong id="dp-count">0</strong></div>
           <label class="field"><span>إجمالي الإنتاج بالطن (محسوب من أوزان البكر)</span><input type="number" min="0" step="0.001" id="dp-total" required readonly value="${esc(old?old.totalProduction:'')}"></label></div>
         <div class="form-actions"><button class="btn btn-primary" type="submit">حفظ التقرير</button><button class="btn btn-ghost" type="button" id="dp-cancel">إلغاء</button></div>
       </form></div>`;
@@ -146,11 +142,12 @@
         }
       };
       let fillRequest=0;
+      let currentReservationRows=[];
       const fill=async()=>{
         const request=++fillRequest;
         const q=host.querySelector('#dp-quality').value,g=Number(host.querySelector('#dp-gsm').value);
         const from=host.querySelector('#dp-from-date').value,to=host.querySelector('#dp-to-date').value;
-        if(!q||!g||!from||!to||from>to){renderLines([]);renderReservationLines([]);return;}
+        if(!q||!g||!from||!to||from>to){currentReservationRows=[];renderLines([]);return;}
         try{
           productionData=await loadProductionData();
           if(request!==fillRequest||!host.querySelector('#dp-lines'))return;
@@ -169,36 +166,39 @@
           const actualWeight=matches.reduce((sum,r)=>sum+(Number(r.weight)||0),0);
           const totalInput=host.querySelector('#dp-total');
           if(totalInput)totalInput.value=(actualWeight/1000).toFixed(3);
+          currentReservationRows=reservations.map(x=>({...x}));
           renderLines(rows);
-          renderReservationLines(reservations);
           const actualCount=matches.length;
           const reservedCount=reservations.reduce((sum,r)=>sum+(Number(r.qty)||0),0);
           const hint=host.querySelector('#dp-source-summary');
           if(hint)hint.textContent='الإنتاج الفعلي: '+fmt(actualCount)+' بكرة بوزن '+fmt(actualWeight,2)+' كجم. حجوزات العملاء المطابقة للفترة: '+fmt(reservedCount)+' بكرة.';
         }catch(error){console.warn('تعذر قراءة الإنتاج المسجل من الرولات والبكر',error);UI.toast('تعذر تحميل بيانات الرولات والبكر','err');}
       };
-      const renderReservationLines=(rows)=>{
-        const box=host.querySelector('#dp-reservations');
-        if(!box)return;
-        const total=rows.reduce((sum,x)=>sum+(Number(x.qty)||0),0);
-        box.innerHTML=`<div class="dp-table-wrap"><table class="dp-table"><thead><tr><th>اسم العميل</th><th>المقاس</th><th>الجرام</th><th>عدد البكر المحجوزة</th></tr></thead><tbody>${rows.length?rows.map(x=>`<tr><td>${esc(x.customer)}</td><td>${fmt(x.size)}</td><td>${fmt(x.gsm)}</td><td><strong>${fmt(x.qty)}</strong></td></tr>`).join(''):'<tr><td colspan="4" class="muted">لا توجد حجوزات مطابقة للتاريخ والجرام والصنف المحدد.</td></tr>'}</tbody><tfoot><tr><td colspan="3">إجمالي الحجوزات</td><td>${fmt(total)}</td></tr></tfoot></table></div>`;
-        box.dataset.rows=JSON.stringify(rows);
-      };
       const renderLines=(rows)=>{
         const direction=host.querySelector('#dp-size-sort')?.value||'asc';
-        rows.sort((a,b)=>(Number(a.size)-Number(b.size))*(direction==='desc'?-1:1)||norm(a.customer).localeCompare(norm(b.customer),'ar'));
-        lines.innerHTML=`<div class="dp-table-wrap"><table class="dp-table"><thead><tr><th>المقاس</th><th>الجرام</th><th>عدد البكر الفعلي</th><th>الوزن (كجم)</th><th>إجراء</th></tr></thead><tbody>${rows.map((x,i)=>`<tr data-line="${i}">
+        rows.sort((a,b)=>(Number(a.size)-Number(b.size))*(direction==='desc'?-1:1));
+        const actualRows=rows.map(x=>`<tr data-line-type="actual">
+          <td><span class="muted small">إنتاج فعلي</span></td>
           <td data-size="${Number(x.size)||0}"><strong>${fmt(x.size||0)}</strong></td>
           <td>${fmt(x.gsm||0)}</td>
           <td><strong data-count="${Number(x.count)||0}">${fmt(x.count||0)}</strong></td>
           <td data-weight="${Number(x.weightKg)||0}">${fmt(x.weightKg||0,2)}</td>
-        </tr>`).join('')}</tbody></table></div>
-        <p class="muted small">الأعداد والأوزان المعروضة مأخوذة من البكر المسجلة فعليًا في الرولات خلال الفترة المحددة. لا تدخل الحجوزات أو البكر غير المسجلة ضمن الإنتاج.</p>`;
+          <td>—</td>
+        </tr>`).join('');
+        const customerRows=currentReservationRows.map((x,i)=>`<tr data-line-type="customer" data-reservation-index="${i}">
+          <td><input class="dp-customer-name" aria-label="اسم العميل" value="${esc(x.customer||'')}" /></td>
+          <td><input class="dp-customer-size" type="number" min="1" step="any" aria-label="المقاس" value="${esc(x.size||'')}" /></td>
+          <td><input class="dp-customer-gsm" type="number" min="1" step="any" aria-label="الجرام" value="${esc(x.gsm||'')}" /></td>
+          <td>—</td><td>—</td>
+          <td><input class="dp-customer-qty" type="number" min="0" step="1" aria-label="عدد البكر المحجوزة" value="${esc(x.qty||0)}" /></td>
+        </tr>`).join('');
+        lines.innerHTML=`<div class="dp-table-wrap"><table class="dp-table"><thead><tr><th>العميل / نوع البيان</th><th>المقاس</th><th>الجرام</th><th>عدد البكر الفعلي</th><th>الوزن (كجم)</th><th>عدد البكر المحجوزة</th></tr></thead><tbody>${actualRows}${customerRows||'<tr><td colspan="6" class="muted">لا توجد حجوزات عملاء مطابقة للفترة والجرام والصنف المحدد.</td></tr>'}</tbody></table></div>
+        <p class="muted small">بيانات الإنتاج الفعلي للقراءة فقط من سجل الرولات والبكر. يمكنك تعديل اسم العميل والمقاس والجرام وعدد البكر المحجوزة داخل تفاصيل العملاء؛ التعديلات تخص التقرير فقط ولا تغيّر الحجوزات الأصلية أو المخزون.</p>`;
         lines.dataset.rows=JSON.stringify(rows);
         updateCount();
       };
       const readLineInputs=()=>{
-        return [...lines.querySelectorAll('tbody tr')].map(tr=>({
+        return [...lines.querySelectorAll('tbody tr[data-line-type="actual"]')].map(tr=>({
           quality:host.querySelector('#dp-quality').value,
           gsm:Number(host.querySelector('#dp-gsm').value),
           size:Number(tr.querySelector('[data-size]')?.dataset.size)||0,
@@ -207,6 +207,15 @@
           weightKg:Number(tr.querySelector('[data-weight]')?.dataset.weight)||0,
           manual:false
         }));
+      };
+      const readReservationInputs=()=>{
+        return [...lines.querySelectorAll('tbody tr[data-line-type="customer"]')].map(tr=>({
+          customer:tr.querySelector('.dp-customer-name')?.value.trim()||'',
+          size:Number(tr.querySelector('.dp-customer-size')?.value)||0,
+          gsm:Number(tr.querySelector('.dp-customer-gsm')?.value)||0,
+          qty:Math.max(0,Number(tr.querySelector('.dp-customer-qty')?.value)||0),
+          quality:host.querySelector('#dp-quality').value
+        })).filter(x=>x.customer&&x.size>0&&x.gsm>0);
       };
       const updateCount=()=>{
         const rows=readLineInputs();
@@ -232,7 +241,7 @@
         if(linesData.some(x=>!Number.isFinite(x.count)||x.count<0)){UI.toast('راجع أعداد البكر في الجدول','err');return;}
         const fromDate=host.querySelector('#dp-from-date').value,toDate=host.querySelector('#dp-to-date').value;
         if(!fromDate||!toDate||fromDate>toDate){UI.toast('حدد فترة صحيحة: تاريخ البداية يجب ألا يتجاوز تاريخ النهاية','err');return;}
-        const rec={id:old?old.id:uid(),date:fromDate,fromDate,toDate,quality:q,gsm:g,fromCode:host.querySelector('#dp-from').value.trim(),toCode:host.querySelector('#dp-to').value.trim(),lines:linesData,reservationLines:JSON.parse(host.querySelector('#dp-reservations')?.dataset.rows||'[]'),totalBales:linesData.reduce((s,x)=>s+Number(x.count||0),0),totalProduction:Number(host.querySelector('#dp-total').value),updatedAt:new Date().toISOString(),createdAt:old?old.createdAt:new Date().toISOString()};
+        const rec={id:old?old.id:uid(),date:fromDate,fromDate,toDate,quality:q,gsm:g,fromCode:host.querySelector('#dp-from').value.trim(),toCode:host.querySelector('#dp-to').value.trim(),lines:linesData,reservationLines:readReservationInputs(),totalBales:linesData.reduce((s,x)=>s+Number(x.count||0),0),totalProduction:Number(host.querySelector('#dp-total').value),updatedAt:new Date().toISOString(),createdAt:old?old.createdAt:new Date().toISOString()};
         const all=reports();const i=all.findIndex(x=>x.id===rec.id);if(i>=0)all[i]=rec;else all.push(rec);
         if(write(REPORTS_KEY,all)){UI.toast('تم حفظ تقرير الإنتاج');draw();}
       });

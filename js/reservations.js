@@ -226,6 +226,7 @@
         rows.push({
           reservationId: r.id, seq: r.seq, createdAt: String(r.createdAt || ''),
           customer: r.customer || '', customerKey: custKey, date: r.date,
+          codeFrom: r.codeFrom || '', codeTo: r.codeTo || '',
           itemId: st.item.id,
           quality: App.productFamily(st.item.quality),
           gsm: st.item.gsm, size: st.item.size,
@@ -962,6 +963,10 @@
               <datalist id="rf-cust-list">${customers.map((c) => `<option value="${esc(c)}"></option>`).join('')}</datalist></label>
             <label class="field"><span>${ar() ? 'تاريخ الحجز (يوم مستقل)' : 'Reservation date (independent day)'} *</span>
               <input type="date" id="rf-date" required value="${esc(formDate)}"></label>
+            <label class="field"><span>${ar() ? 'الكود من' : 'Code from'}</span>
+              <input type="text" id="rf-code-from" value="${esc(existing ? (existing.codeFrom || '') : '')}" placeholder="${ar() ? 'بداية الكود' : 'Start code'}"></label>
+            <label class="field"><span>${ar() ? 'الكود إلى' : 'Code to'}</span>
+              <input type="text" id="rf-code-to" value="${esc(existing ? (existing.codeTo || '') : '')}" placeholder="${ar() ? 'نهاية الكود' : 'End code'}"></label>
             <label class="field field-wide"><span>${t('notes')}</span>
               <input type="text" id="rf-notes" value="${esc(existing ? (existing.notes || '') : '')}"></label>
           </div>
@@ -1057,6 +1062,8 @@
       err.textContent = '';
       const customer = host.querySelector('#rf-customer').value.trim();
       const date = host.querySelector('#rf-date').value;
+      const codeFrom = host.querySelector('#rf-code-from').value.trim();
+      const codeTo = host.querySelector('#rf-code-to').value.trim();
       const notes = host.querySelector('#rf-notes').value.trim();
       const items = [];
       itemsHost.querySelectorAll('.resv-item-row').forEach((row) => {
@@ -1107,7 +1114,8 @@
           return old ? Object.assign({}, old, { quality: it.quality, gsm: it.gsm, size: it.size, qtyRequired: it.qtyRequired })
             : Object.assign({ createdAt: now }, it);
         });
-        fresh.customer = customer; fresh.date = date; fresh.notes = notes;
+        fresh.customer = customer; fresh.date = date;
+        fresh.codeFrom = codeFrom; fresh.codeTo = codeTo; fresh.notes = notes;
         fresh.updatedAt = now;
         Store.saveOne('reservations', fresh);
         audit('edit', `تعديل حجز #${fresh.seq} (${customer}) — ${items.length} بند — تاريخ ${date}`, { reservationId: fresh.id });
@@ -1118,7 +1126,7 @@
       } else {
         const all = Store.getAll('reservations');
         const rec = {
-          id: uid('res'), seq: nextSeq(all), customer, date, notes,
+          id: uid('res'), seq: nextSeq(all), customer, date, codeFrom, codeTo, notes,
           cancelled: false, cancelDate: null, cancelReason: '',
           createdAt: now, updatedAt: now,
           items: items.map((it) => Object.assign({ createdAt: now }, it)),
@@ -1164,6 +1172,8 @@
       <div class="resv-meta-grid">
         <div class="card resv-meta"><div class="muted small">${ar() ? 'العميل' : 'Customer'}</div><div class="resv-meta-val">${esc(res.customer)}</div></div>
         <div class="card resv-meta"><div class="muted small">${ar() ? 'تاريخ الحجز (يوم مستقل)' : 'Reservation date'}</div><div class="resv-meta-val">${fmtDate(res.date)}</div></div>
+        <div class="card resv-meta"><div class="muted small">${ar() ? 'الكود من' : 'Code from'}</div><div class="resv-meta-val">${esc(res.codeFrom || '—')}</div></div>
+        <div class="card resv-meta"><div class="muted small">${ar() ? 'الكود إلى' : 'Code to'}</div><div class="resv-meta-val">${esc(res.codeTo || '—')}</div></div>
         <div class="card resv-meta"><div class="muted small">${ar() ? 'الحالة' : 'Status'}</div><div class="resv-meta-val"><span class="resv-chip resv-st-${esc(s.status)}">${esc(resStatusLabel(s.status))}</span></div></div>
         <div class="card resv-meta"><div class="muted small">${t('notes')}</div><div class="resv-meta-val resv-notes">${esc(res.notes || '—')}</div></div>
       </div>

@@ -134,6 +134,16 @@
       if (names.length && names.length <= 6) subtitle.push((ar() ? 'العملاء: ' : 'Customers: ') + names.join('، '));
       else if (names.length) subtitle.push((ar() ? 'عدد العملاء: ' : 'Customers: ') + names.length);
     }
+    const codeRanges = [...new Map(rows
+      .filter((x) => String(x.codeFrom || '').trim() || String(x.codeTo || '').trim())
+      .map((x) => {
+        const from = String(x.codeFrom || '').trim();
+        const to = String(x.codeTo || '').trim();
+        return [from + '\\u0000' + to, (ar() ? 'من ' : 'From ') + (from || '—') + (ar() ? ' إلى ' : ' to ') + (to || '—')];
+      })).values()];
+    if (codeRanges.length) {
+      subtitle.push((ar() ? 'نطاق الكود: ' : 'Code range: ') + codeRanges.join(' — '));
+    }
     subtitle.push(labels.printedAt + ': ' + dateText());
 
     const num = (v) => global.UI.fmtNum(v);

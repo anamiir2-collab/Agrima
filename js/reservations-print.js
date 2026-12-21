@@ -127,7 +127,11 @@
     if (isDaily) {
       subtitle.push(labels.resDate + ': ' + isoLabel(opts.date));
       const dailyTons = typeof app.getReservationDailyProductionTons === 'function' ? app.getReservationDailyProductionTons(opts.date) : '';
-      if (dailyTons !== '' && dailyTons != null) subtitle.push((ar() ? 'إجمالي الإنتاج بالطن: ' : 'Total production (tons): ') + num(dailyTons));
+      if (dailyTons !== '' && dailyTons != null) subtitle.push((ar() ? 'وزن الإنتاج: ' : 'Production weight: ') + num(dailyTons) + (ar() ? ' طن' : ' tons'));
+      const manualCodes = typeof app.getReservationDailyProductionCodes === 'function' ? app.getReservationDailyProductionCodes(opts.date) : {};
+      if (manualCodes && (String(manualCodes.fromCode || '').trim() || String(manualCodes.toCode || '').trim())) {
+        subtitle.push((ar() ? 'الكود من: ' : 'Code from: ') + (manualCodes.fromCode || '—') + (ar() ? ' — إلى: ' : ' — to: ') + (manualCodes.toCode || '—'));
+      }
     }
     else {
       const names = getCustomerChoices().filter((c) => opts.customerKeys && opts.customerKeys.has(c.key)).map((c) => c.name);

@@ -6,7 +6,7 @@
    ========================================================================= */
 'use strict';
 
-const CACHE = 'agrima-standalone-v1';
+const CACHE = 'agrima-standalone-v2';
 
 const PRECACHE = [
   './',
@@ -38,7 +38,7 @@ const PRECACHE = [
   './js/quality-issues.js',
   './js/monthly-loading.js?v=v57-products',
   './js/issuedocs.js?v=v58-clsguard',
-  './js/reservations.js?v=v57-products',
+  './js/reservations.js?v=v58-code-range',
   './js/daily-production.js',
   './js/monthly-production.js',
   './js/daily-production-comparison.js',

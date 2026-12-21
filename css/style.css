@@ -1558,8 +1558,7 @@ body.modal-open { overflow: hidden; }
 }
 
 
-/* AMIRIX: remove the separate daily date/customer filter strip from reservations */
-#app .resv-day-filters { display: none !important; }
+/* Keep the daily date navigator visible on the reservations screen. */
 
 
 /* AMIRIX — compact date fields in quality-issues filters */

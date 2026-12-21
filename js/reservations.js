@@ -47,6 +47,7 @@
   };
   const AUDIT_MAX = 800;
   const DAILY_PRODUCTION_TONS_KEY = 'agrima_reservation_daily_production_tons';
+  const DAILY_PRODUCTION_CODES_KEY = 'agrima_reservation_daily_production_codes';
   const getDailyProductionTons = (date) => {
     const all = lsRead(DAILY_PRODUCTION_TONS_KEY, {});
     return Object.prototype.hasOwnProperty.call(all, String(date || '')) ? all[String(date)] : '';
@@ -55,6 +56,15 @@
     const all = lsRead(DAILY_PRODUCTION_TONS_KEY, {});
     all[String(date)] = Number(value);
     return lsWrite(DAILY_PRODUCTION_TONS_KEY, all);
+  };
+  const getDailyProductionCodes = (date) => {
+    const all = lsRead(DAILY_PRODUCTION_CODES_KEY, {});
+    return all[String(date || '')] || { fromCode: '', toCode: '' };
+  };
+  const saveDailyProductionCodes = (date, fromCode, toCode) => {
+    const all = lsRead(DAILY_PRODUCTION_CODES_KEY, {});
+    all[String(date || '')] = { fromCode: String(fromCode || '').trim(), toCode: String(toCode || '').trim() };
+    return lsWrite(DAILY_PRODUCTION_CODES_KEY, all);
   };
 
   function lsRead(key, fallback) {
@@ -395,7 +405,11 @@
         <div class="form-grid">
           <label class="field"><span>${ar() ? 'إجمالي الإنتاج بالطن' : 'Total production (tons)'}</span>
             <input id="rv-production-ton" type="number" min="0" step="0.001" inputmode="decimal" placeholder="0.000" value="${esc(getDailyProductionTons(selDate()))}"></label>
-          <div class="field" style="align-self:end"><button class="btn btn-primary" id="rv-save-production-ton" type="button">${ar() ? 'حفظ إجمالي الإنتاج' : 'Save production total'}</button></div>
+          <label class="field"><span>${ar() ? 'من الكود' : 'From code'}</span>
+            <input id="rv-production-from-code" type="text" autocomplete="off" placeholder="${ar() ? 'أدخل أول كود يدويًا' : 'Enter first code manually'}" value="${esc(getDailyProductionCodes(selDate()).fromCode)}"></label>
+          <label class="field"><span>${ar() ? 'إلى كود' : 'To code'}</span>
+            <input id="rv-production-to-code" type="text" autocomplete="off" placeholder="${ar() ? 'أدخل آخر كود يدويًا' : 'Enter last code manually'}" value="${esc(getDailyProductionCodes(selDate()).toCode)}"></label>
+          <div class="field" style="align-self:end"><button class="btn btn-primary" id="rv-save-production-ton" type="button">${ar() ? 'حفظ بيانات الإنتاج' : 'Save production details'}</button></div>
         </div>
       </div>
       <div class="card resv-report-card" id="rv-report-card">
@@ -485,6 +499,11 @@
       renderStats();
       const tonInput = host.querySelector('#rv-production-ton');
       if (tonInput) tonInput.value = getDailyProductionTons(selDate());
+      const dailyCodes = getDailyProductionCodes(selDate());
+      const fromCodeInput = host.querySelector('#rv-production-from-code');
+      const toCodeInput = host.querySelector('#rv-production-to-code');
+      if (fromCodeInput) fromCodeInput.value = dailyCodes.fromCode;
+      if (toCodeInput) toCodeInput.value = dailyCodes.toCode;
     }
 
     function renderStats() {
@@ -589,7 +608,11 @@
         toast(ar() ? 'أدخل إجمالي الإنتاج بالطن كرقم صحيح أو اتركه فارغًا' : 'Enter a valid non-negative production tonnage', 'err');
         return;
       }
-      if (saveDailyProductionTons(selDate(), raw)) toast(ar() ? 'تم حفظ إجمالي إنتاج اليوم' : 'Daily production total saved', 'ok');
+      const fromCode = host.querySelector('#rv-production-from-code').value;
+      const toCode = host.querySelector('#rv-production-to-code').value;
+      if (!saveDailyProductionTons(selDate(), raw)) return;
+      if (!saveDailyProductionCodes(selDate(), fromCode, toCode)) return;
+      toast(ar() ? 'تم حفظ بيانات إنتاج اليوم والأكواد' : 'Daily production details and codes saved', 'ok');
     });
     host.querySelector('#rv-date').addEventListener('change', (e) => {
       App.resvSelectedDate = e.target.value || todayISO();

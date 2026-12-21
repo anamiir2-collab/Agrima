@@ -1796,7 +1796,7 @@ body.modal-open { overflow: hidden; }
 #app .settings-preferences-grid .btn { margin-top:6px; }
 #app .settings-preferences-grid .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
 #app .settings-preferences-grid .danger-zone { border-color:#e8caca; }
-#app .modal-backdrop { backdrop-filter:blur(5px); background:rgba(14,39,39,.48); }
+#app .modal-overlay { backdrop-filter:blur(5px); background:rgba(14,39,39,.48); }
 #app .modal { border:1px solid rgba(255,255,255,.7); border-radius:18px; box-shadow:0 24px 80px rgba(0,0,0,.2); }
 #app .import-dialog { padding:4px 2px 2px; }
 #app .import-dialog > .muted { line-height:1.9; margin:0 0 16px; }

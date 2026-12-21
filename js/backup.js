@@ -377,51 +377,89 @@
   /* ================= Settings view ================= */
   function renderSettings(host) {
     host.innerHTML = `
-      <div class="page-head"><h2>${esc(t('settings'))}</h2></div>
-      <div class="grid-2">
-        <div class="card">
-          <h3>🏢 ${lang() ? 'بيانات الشركة (تظهر في التقارير)' : 'Company name (used in reports)'}</h3>
-          <label class="field"><span>${lang() ? 'اسم الشركة' : 'Company name'}</span>
-            <input id="set-company" type="text" value="${esc(App.state.settings.companyName)}" placeholder="${lang() ? 'افتراضي: اجريماسترز للاستثمار والتنمية الزراعية' : 'Default: اجريماسترز للاستثمار والتنمية الزراعية'}"></label>
-          <p class="muted small">${lang() ? 'إن تُرك فارغًا تُستخدم الهوية الرسمية «اجريماسترز للاستثمار والتنمية الزراعية» في رؤوس كل التقارير المطبوعة.' : 'When empty, the official name اجريماسترز للاستثمار والتنمية الزراعية is used in printed report headers.'}</p>
-          <button class="btn btn-primary" id="set-save-co">${t('save')}</button>
-        </div>
-        <div class="card">
-          <h3>🌐 ${lang() ? 'اللغة' : 'Language'}</h3>
-          <label class="field"><span>${lang() ? 'لغة الواجهة' : 'UI language'}</span>
-            <select id="set-lang">
-              <option value="ar" ${UI.getLang() === 'ar' ? 'selected' : ''}>العربية (RTL)</option>
-              <option value="en" ${UI.getLang() === 'en' ? 'selected' : ''}>English (LTR)</option>
-            </select></label>
-          <p class="muted small">${lang() ? 'الأرقام تُعرض بالأرقام الغربية لضمان دقة القيود.' : 'Numbers use western digits for accuracy.'}</p>
-        </div>
-        <div class="card">
-          <h3>⚖️ ${lang() ? 'معامل الوزن' : 'Weight factor'}</h3>
-          <p class="muted small">${lang() ? 'الوزن = المقاس × الرصيد × المعامل. القيمة الأصلية من ملف الإكسل هي 7.5 — لا تغيّرها إلا إذا تغيّرت طريقة الحساب.' : 'Weight = size × balance × factor. Original Excel value: 7.5.'}</p>
-          <label class="field"><span>${lang() ? 'المعامل' : 'Factor'}</span>
-            <input id="set-wf" type="number" step="0.1" min="0" value="${App.state.settings.weightFactor}"></label>
-          <button class="btn btn-primary" id="set-save-wf">${t('save')}</button>
-        </div>
-        <div class="card">
-          <h3>🔢 ${lang() ? 'ترقيم أذون الصرف' : 'Issue document numbering'}</h3>
-          <p class="muted small">${lang()
-            ? 'تسلسلان مستقلان تمامًا: الرقم المقترح لكل تصنيف = القيمة المحفوظة هنا (تُبدأ تلقائيًا من أكبر رقم تاريخي + 1). تغييرها لا يعدّل أي إذن محفوظ، والتكرار داخل نفس التصنيف يُرفض عند الحفظ.'
-            : 'Two fully independent sequences: the suggested number per classification = the stored value (initialized from the largest historical number + 1). Changing it never modifies saved documents; duplicates within one classification are rejected on save.'}</p>
-          <div class="form-grid">
-            <label class="field"><span>${lang() ? 'الرقم القادم — ضريبي' : 'Next number — tax'}</span>
-              <input id="set-seq-tax" type="number" min="1" step="1"></label>
-            <label class="field"><span>${lang() ? 'الرقم القادم — غير ضريبي' : 'Next number — non-tax'}</span>
-              <input id="set-seq-nontax" type="number" min="1" step="1"></label>
-          </div>
-          <button class="btn btn-primary" id="set-save-seq">${t('save')}</button>
-        </div>
-        <div class="card danger-zone">
-          <h3>⚠️ ${lang() ? 'منطقة الخطر' : 'Danger zone'}</h3>
-          <p class="muted small">${lang() ? 'حذف كل البيانات نهائيًا. لا يتم أبدًا حذف البيانات تلقائيًا — هذا الزر يدوي فقط ويتطلب كتابة كلمة التأكيد.' : 'Delete all data permanently. Requires typing a confirmation word.'}</p>
-          <button class="btn btn-danger" id="set-wipe">🗑 ${lang() ? 'حذف كل البيانات' : 'Delete all data'}</button>
-        </div>
-      </div>`;
+      <div class="page-head settings-page-head">
+        <div><h2>${lang() ? 'الإعدادات والبيانات' : 'Settings & Data'}</h2><p class="muted small">${lang() ? 'إدارة بيانات النظام والنسخ الاحتياطي وإعدادات التشغيل من مكان واحد.' : 'Manage system data, backups and operating preferences in one place.'}</p></div>
+      </div>
 
+      <section class="settings-section">
+        <h3 class="settings-section-title">١. ${lang() ? 'إدخال البيانات' : 'Import data'}</h3>
+        <div class="settings-data-grid">
+          <article class="card settings-action-card">
+            <div><h3>${lang() ? 'استيراد ملف الرصيد والحركات' : 'Import balance & movements'}</h3><p class="muted small">${lang() ? 'استيراد ملف الإكسل مع كشف التكرارات ومعاينة البيانات قبل الحفظ. يمكنك اختيار الإضافة أو الاستبدال.' : 'Import an Excel file with duplicate detection and a preview before saving.'}</p></div>
+            <button class="btn btn-warn" id="set-import-balance">${lang() ? 'استيراد ملف الرصيد' : 'Import balance file'}</button>
+          </article>
+          <article class="card settings-action-card">
+            <div><h3>${lang() ? 'استيراد تفاصيل الرولات والبكر' : 'Import rolls & reels details'}</h3><p class="muted small">${lang() ? 'إضافة تفاصيل الرولات والبكر من ملف المخزن دون تغيير رصيد الحركات.' : 'Import roll and reel details without changing movement balances.'}</p></div>
+            <button class="btn btn-primary" id="set-import-details">${lang() ? 'استيراد التفاصيل' : 'Import details'}</button>
+          </article>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h3 class="settings-section-title">٢. ${lang() ? 'إخراج البيانات' : 'Export data'}</h3>
+        <article class="card settings-action-card settings-wide-card">
+          <div><h3>${lang() ? 'تصدير البيانات وملفات Excel' : 'Export data & Excel files'}</h3><p class="muted small">${lang() ? 'تصدير الأرصدة والحركات والرولات والبكر وأذون الصرف والتقارير من شاشة الاستيراد والتصدير.' : 'Export balances, movements, rolls, reels, issue documents and reports.'}</p></div>
+          <button class="btn btn-primary" id="set-open-import-export">${lang() ? 'فتح الاستيراد والتصدير' : 'Open import & export'}</button>
+        </article>
+      </section>
+
+      <section class="settings-section">
+        <h3 class="settings-section-title">٣. ${lang() ? 'النسخ الاحتياطي والاستعادة' : 'Backup & restore'}</h3>
+        <div class="settings-data-grid">
+          <article class="card settings-action-card">
+            <div><h3>${lang() ? 'نسخة احتياطية كاملة (JSON)' : 'Full backup (JSON)'}</h3><p class="muted small">${lang() ? 'نسخة تشمل بيانات النظام وسجلاته وإعداداته لاستعادتها عند الحاجة.' : 'A complete copy of system data, records and settings.'}</p></div>
+            <button class="btn btn-primary" id="set-open-backup">${lang() ? 'إدارة النسخ الاحتياطي' : 'Manage backups'}</button>
+          </article>
+          <article class="card settings-action-card">
+            <div><h3>${lang() ? 'استعادة نسخة احتياطية' : 'Restore backup'}</h3><p class="muted small">${lang() ? 'راجع محتوى النسخة قبل تأكيد الاستعادة. يتم التنبيه قبل استبدال البيانات الحالية.' : 'Review backup contents before confirming a restore.'}</p></div>
+            <button class="btn btn-warn" id="set-open-restore">${lang() ? 'فتح الاستعادة' : 'Open restore'}</button>
+          </article>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h3 class="settings-section-title">٤. ${lang() ? 'إعدادات النظام' : 'System preferences'}</h3>
+        <div class="settings-preferences-grid">
+          <article class="card">
+            <h3>${lang() ? 'بيانات الشركة' : 'Company details'}</h3>
+            <label class="field"><span>${lang() ? 'اسم الشركة' : 'Company name'}</span><input id="set-company" type="text" value="${esc(App.state.settings.companyName)}" placeholder="${lang() ? 'افتراضي: اجريماسترز للاستثمار والتنمية الزراعية' : 'Default company name'}"></label>
+            <p class="muted small">${lang() ? 'يظهر الاسم في رؤوس التقارير المطبوعة.' : 'Shown in printed report headers.'}</p>
+            <button class="btn btn-primary" id="set-save-co">${t('save')}</button>
+          </article>
+          <article class="card">
+            <h3>${lang() ? 'لغة الواجهة' : 'Interface language'}</h3>
+            <label class="field"><span>${lang() ? 'اللغة' : 'Language'}</span><select id="set-lang"><option value="ar" ${UI.getLang() === 'ar' ? 'selected' : ''}>العربية (RTL)</option><option value="en" ${UI.getLang() === 'en' ? 'selected' : ''}>English (LTR)</option></select></label>
+            <p class="muted small">${lang() ? 'يمكن تغيير لغة عرض النظام في أي وقت.' : 'Change the interface language at any time.'}</p>
+          </article>
+          <article class="card">
+            <h3>${lang() ? 'معامل الوزن' : 'Weight factor'}</h3>
+            <p class="muted small">${lang() ? 'الوزن = المقاس × الرصيد × المعامل. القيمة الأصلية 7.5.' : 'Weight = size × balance × factor. Original value: 7.5.'}</p>
+            <label class="field"><span>${lang() ? 'المعامل' : 'Factor'}</span><input id="set-wf" type="number" step="0.1" min="0" value="${App.state.settings.weightFactor}"></label>
+            <button class="btn btn-primary" id="set-save-wf">${t('save')}</button>
+          </article>
+          <article class="card">
+            <h3>${lang() ? 'ترقيم أذون الصرف' : 'Issue document numbering'}</h3>
+            <p class="muted small">${lang() ? 'تسلسلان مستقلان. تغيير الأرقام لا يعدّل الأذون المحفوظة والتكرار يُرفض عند الحفظ.' : 'Independent sequences. Saved documents are never changed.'}</p>
+            <div class="form-grid">
+              <label class="field"><span>${lang() ? 'الرقم القادم — ضريبي' : 'Next number — tax'}</span><input id="set-seq-tax" type="number" min="1" step="1"></label>
+              <label class="field"><span>${lang() ? 'الرقم القادم — غير ضريبي' : 'Next number — non-tax'}</span><input id="set-seq-nontax" type="number" min="1" step="1"></label>
+            </div>
+            <button class="btn btn-primary" id="set-save-seq">${t('save')}</button>
+          </article>
+          <article class="card danger-zone">
+            <h3>${lang() ? 'منطقة الخطر' : 'Danger zone'}</h3>
+            <p class="muted small">${lang() ? 'حذف كل البيانات نهائيًا. العملية يدوية وتتطلب كتابة كلمة التأكيد.' : 'Permanently delete all data. Requires typed confirmation.'}</p>
+            <button class="btn btn-danger" id="set-wipe">${lang() ? 'حذف كل البيانات' : 'Delete all data'}</button>
+          </article>
+        </div>
+      </section>`;
+
+
+    host.querySelector('#set-import-balance').addEventListener('click', () => global.BACKUP.openImportDialog(false));
+    host.querySelector('#set-import-details').addEventListener('click', () => App.navigate('import'));
+    host.querySelector('#set-open-import-export').addEventListener('click', () => App.navigate('import'));
+    host.querySelector('#set-open-backup').addEventListener('click', () => App.navigate('backup'));
+    host.querySelector('#set-open-restore').addEventListener('click', () => App.navigate('backup'));
     /* document numbering sequences (independent tax / non-tax) */
     global.TX.nextDocNumbers().then((n) => {
       const taxIn = host.querySelector('#set-seq-tax');

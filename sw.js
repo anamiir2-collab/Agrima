@@ -6,14 +6,14 @@
    ========================================================================= */
 'use strict';
 
-const CACHE = 'agrima-standalone-v2';
+const CACHE = 'agrima-standalone-v3';
 
 const PRECACHE = [
   './',
   './index.html',
   './manifest.json',
   './assets/icons/amirix-mark.svg',
-  './css/style.css?v=v102-settings',
+  './css/style.css?v=v103-resv-compact',
   './js/customer-profiles.js',
   './css/print.css?v=v51-printfill',
   './css/ui-system.css?v=v11-ui',

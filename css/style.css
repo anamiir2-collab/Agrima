@@ -419,6 +419,9 @@ code {
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   margin-bottom: .9rem;
 }
+/* لوحة التحكم: ستّ بطاقات دائمًا — ثلاثتها في صفّين كاملين، فلا تبقى بطاقة وحيدة */
+.stats-grid--dash { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) { .stats-grid--dash { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .stat-card {
   position: relative; overflow: hidden;
   background: var(--card); border-radius: var(--radius);
@@ -868,7 +871,15 @@ body.modal-open { overflow: hidden; }
   .details-balance { grid-template-columns: 1fr 1fr; }
   .modal-wide { width: 100%; }
   .actions-cell { justify-content: flex-end; }
-  .topbar-title { display: none; }
+  /* الهاتف: القائمة ثم اسم الشاشة ثم حالة المزامنة ثم الخروج — والتاريخ يبقى على الكمبيوتر */
+  .topbar { gap: .5rem; }
+  .topbar-title { display: flex; flex: 1 1 auto; min-width: 0; font-size: .9rem; }
+  .topbar-brand-tag { display: none; }
+  .topbar-section { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar-section::after { content: none; }
+  .topbar-space { display: none; }
+  .topbar-logout span:not([aria-hidden]) { display: none; }
+  .topbar-logout { padding: .3rem .5rem; }
   .user-meta { display: none; }
   .user-caret { display: none; }
   .dash-hero { flex-direction: column; align-items: flex-start; }
@@ -1777,44 +1788,87 @@ body.modal-open { overflow: hidden; }
  .cp-chart-canvas { height:220px; }
 }
 
-
-/* AMIRIX Settings redesign — structured data center */
-#app .settings-page-head { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin-bottom:22px; }
-#app .settings-page-head h2 { margin:0 0 5px; }
-#app .settings-section { margin:0 0 24px; }
-#app .settings-section-title { color:var(--muted); font-size:.92rem; font-weight:750; margin:0 0 12px; }
-#app .settings-data-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
-#app .settings-action-card { display:flex; flex-direction:column; align-items:flex-start; justify-content:space-between; gap:16px; min-height:150px; padding:20px; border:1px solid var(--line); border-radius:14px; background:var(--surface,#fff); box-shadow:0 2px 7px rgba(22,64,60,.055); }
-#app .settings-action-card h3 { margin:0 0 9px; font-size:1rem; color:var(--text); }
-#app .settings-action-card p { margin:0; line-height:1.8; }
-#app .settings-action-card .btn { min-width:150px; }
-#app .settings-wide-card { min-height:125px; flex-direction:row; align-items:center; }
-#app .settings-preferences-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
-#app .settings-preferences-grid > .card { min-width:0; padding:18px; border-radius:14px; }
-#app .settings-preferences-grid h3 { margin-top:0; }
-#app .settings-preferences-grid .field { margin:12px 0; }
-#app .settings-preferences-grid .btn { margin-top:6px; }
-#app .settings-preferences-grid .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
-#app .settings-preferences-grid .danger-zone { border-color:#e8caca; }
-#app .modal-overlay { backdrop-filter:blur(5px); background:rgba(14,39,39,.48); }
-#app .modal { border:1px solid rgba(255,255,255,.7); border-radius:18px; box-shadow:0 24px 80px rgba(0,0,0,.2); }
-#app .import-dialog { padding:4px 2px 2px; }
-#app .import-dialog > .muted { line-height:1.9; margin:0 0 16px; }
-#app .import-zone { min-height:108px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; border:2px dashed var(--line-strong); border-radius:14px; background:#f3f6f5; color:var(--primary-dark); cursor:pointer; text-align:center; padding:18px; transition:.18s ease; }
-#app .import-zone:hover,#app .import-zone.drag { border-color:var(--primary); background:#eaf5f3; }
-#app .import-zone .drop-hint { font-weight:800; }
-#app .import-zone .file-name { color:var(--muted); font-size:.82rem; }
-#app .import-stats { margin-top:16px; }
-#app .import-stats .imp-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; margin:12px 0; }
-#app .import-stats .stat-mini { min-width:0; padding:11px; border:1px solid var(--line); border-radius:10px; background:#f8faf9; }
-#app .import-stats .imp-sample { margin-top:14px; border:1px solid var(--line); border-radius:11px; padding:12px; }
-#app .import-stats .imp-sample summary { cursor:pointer; font-weight:750; color:var(--primary-dark); }
-#app .import-dialog .confirm-actions { position:sticky; bottom:0; padding:12px 0 2px; background:var(--surface,#fff); }
-@media(max-width:760px) {
- #app .settings-data-grid,#app .settings-preferences-grid { grid-template-columns:1fr; gap:10px; }
- #app .settings-action-card { min-height:0; padding:15px; }
- #app .settings-wide-card { flex-direction:column; align-items:flex-start; }
- #app .settings-action-card .btn { width:100%; }
- #app .settings-preferences-grid .form-grid { grid-template-columns:1fr; }
- #app .import-stats .imp-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+/* ---- نافذة استيراد الرصيد: تُقرأ من أعلى لأسفل ---- */
+.import-note {
+  margin: .1rem 0 .85rem; padding: .6rem .8rem;
+  background: var(--warning-soft, #fdf6e3); color: var(--text);
+  border: 1px solid var(--warning-line, #e8d9a8); border-radius: var(--radius-sm, 8px);
+  font-size: .82rem; line-height: 1.7;
 }
+.imp-recon { margin: 0 0 .5rem; }
+.imp-recon th { font-size: .78rem; color: var(--text-2); }
+.imp-remove { margin: 0 0 .9rem; }
+
+/* ---- قسم البيانات: عناوين المجموعات وشريط المزامنة ---- */
+.data-h { margin: 1.15rem 0 .55rem; font-size: .95rem; font-weight: 700; color: var(--text-2); }
+.data-h:first-of-type { margin-top: .15rem; }
+.sync-head { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; margin-bottom: .5rem; }
+.sync-head strong { font-size: 1.35rem; color: var(--primary-dark); }
+.sync-bar { height: 10px; border-radius: 999px; background: var(--brand-soft); overflow: hidden; margin-bottom: .45rem; }
+.sync-bar span { display: block; height: 100%; background: var(--primary); border-radius: 999px; transition: width .45s ease; }
+.data-links { margin-top: 1rem; }
+
+/* ثلاث بطاقات في صفّ واحد على الشاشة الكبيرة */
+.grid-3 { display: grid; gap: 1rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) { .grid-3 { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 640px) { .grid-3 { grid-template-columns: 1fr; } }
+
+/* ---- معاينة أوراق الملف قبل الاستيراد ---- */
+.imp-sheets { margin: 0 0 .8rem; }
+.imp-sheets td { vertical-align: top; }
+.sheet-sample { background: var(--surface-2, #f7f9f8); padding: .5rem .7rem !important; }
+.sheet-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(76px, 1fr); gap: 0; font-size: .74rem; color: var(--text-2); border-bottom: 1px solid var(--line); }
+.sheet-row span { padding: .22rem .45rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-inline-start: 1px solid var(--line); }
+.sheet-row span:first-child { border-inline-start: 0; }
+.sheet-row:first-child { font-weight: 700; color: var(--text); border-bottom: 1px solid var(--line); padding-bottom: .25rem; margin-bottom: .2rem; }
+
+/* ---- نوع الحساب في شاشة المستخدمين ---- */
+.role-presets { display: grid; gap: .6rem; grid-template-columns: 1fr 1fr; margin-bottom: .3rem; }
+.role-card { display: flex; gap: .55rem; align-items: flex-start; padding: .7rem .8rem; border: 1px solid var(--line-strong); border-radius: var(--radius-sm, 10px); cursor: pointer; background: var(--card); }
+.role-card input { margin-top: .25rem; }
+.role-card strong { display: block; font-size: .88rem; }
+.role-card span { display: block; font-size: .76rem; color: var(--text-2); line-height: 1.6; }
+.role-card:has(input:checked) { border-color: var(--primary); background: var(--brand-soft); }
+@media (max-width: 640px) { .role-presets { grid-template-columns: 1fr; } }
+
+/* ---- مفتاح الصلاحية في شاشة المستخدمين ---- */
+.perm-switch { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 999px; overflow: hidden; background: var(--card); }
+.perm-switch label { display: inline-flex; align-items: center; gap: .4rem; padding: .45rem .95rem; cursor: pointer; font-size: .85rem; font-weight: 600; color: var(--text-2); }
+.perm-switch label + label { border-inline-start: 1px solid var(--line-strong); }
+.perm-switch input { margin: 0; }
+.perm-switch label:has(input:checked) { background: var(--primary); color: #fff; }
+.field-hint { font-size: .76rem; margin-top: .25rem; color: var(--text-3); min-height: 1rem; }
+.field-hint.is-bad { color: var(--danger); font-weight: 600; }
+.field-hint.is-good { color: var(--success); font-weight: 600; }
+
+/* ===== settings: one card per group, one row per decision ===== */
+.set-card{ padding:0; overflow:hidden; }
+.set-row{
+  display:flex; align-items:center; justify-content:space-between; gap:24px;
+  padding:16px 18px; border-bottom:1px solid var(--ui-line);
+}
+.set-row:last-child{ border-bottom:0; }
+.set-label{ min-width:0; display:flex; flex-direction:column; gap:4px; }
+.set-label strong{ font-size:.9rem; font-weight:800; color:var(--text); }
+.set-label .small{ line-height:1.7; max-width:62ch; }
+.set-control{ display:flex; align-items:center; gap:10px; flex:none; }
+.set-control input[type=text]{ min-width:260px; }
+.set-control input[type=number]{ width:120px; }
+.set-control select{ min-width:170px; }
+.set-mini{ display:flex; flex-direction:column; gap:4px; }
+.set-mini span{ font-size:.72rem; font-weight:700; color:var(--text-3); }
+.set-static{ font-size:.86rem; font-weight:700; color:var(--text-2); }
+
+@media (max-width:760px){
+  .set-row{ flex-direction:column; align-items:stretch; gap:10px; padding:14px; }
+  .set-control{ flex-wrap:wrap; gap:8px; }
+  .set-control input[type=text],
+  .set-control input[type=number],
+  .set-control select{ min-width:0; width:100%; }
+  .set-control .btn{ flex:1 1 auto; }
+  .set-mini{ flex:1 1 40%; }
+}
+
+/* the danger group is marked by its heading, not by an edge that reads as a line on a phone */
+.data-h.danger-h{ color: var(--danger); }
+.set-card.danger-zone{ border-inline-start: 0; }

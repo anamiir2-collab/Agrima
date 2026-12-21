@@ -1776,3 +1776,45 @@ body.modal-open { overflow: hidden; }
  .cp-analytics-head .field { display:none !important; }
  .cp-chart-canvas { height:220px; }
 }
+
+
+/* AMIRIX Settings redesign — structured data center */
+#app .settings-page-head { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin-bottom:22px; }
+#app .settings-page-head h2 { margin:0 0 5px; }
+#app .settings-section { margin:0 0 24px; }
+#app .settings-section-title { color:var(--muted); font-size:.92rem; font-weight:750; margin:0 0 12px; }
+#app .settings-data-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+#app .settings-action-card { display:flex; flex-direction:column; align-items:flex-start; justify-content:space-between; gap:16px; min-height:150px; padding:20px; border:1px solid var(--line); border-radius:14px; background:var(--surface,#fff); box-shadow:0 2px 7px rgba(22,64,60,.055); }
+#app .settings-action-card h3 { margin:0 0 9px; font-size:1rem; color:var(--text); }
+#app .settings-action-card p { margin:0; line-height:1.8; }
+#app .settings-action-card .btn { min-width:150px; }
+#app .settings-wide-card { min-height:125px; flex-direction:row; align-items:center; }
+#app .settings-preferences-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+#app .settings-preferences-grid > .card { min-width:0; padding:18px; border-radius:14px; }
+#app .settings-preferences-grid h3 { margin-top:0; }
+#app .settings-preferences-grid .field { margin:12px 0; }
+#app .settings-preferences-grid .btn { margin-top:6px; }
+#app .settings-preferences-grid .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+#app .settings-preferences-grid .danger-zone { border-color:#e8caca; }
+#app .modal-backdrop { backdrop-filter:blur(5px); background:rgba(14,39,39,.48); }
+#app .modal { border:1px solid rgba(255,255,255,.7); border-radius:18px; box-shadow:0 24px 80px rgba(0,0,0,.2); }
+#app .import-dialog { padding:4px 2px 2px; }
+#app .import-dialog > .muted { line-height:1.9; margin:0 0 16px; }
+#app .import-zone { min-height:108px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; border:2px dashed var(--line-strong); border-radius:14px; background:#f3f6f5; color:var(--primary-dark); cursor:pointer; text-align:center; padding:18px; transition:.18s ease; }
+#app .import-zone:hover,#app .import-zone.drag { border-color:var(--primary); background:#eaf5f3; }
+#app .import-zone .drop-hint { font-weight:800; }
+#app .import-zone .file-name { color:var(--muted); font-size:.82rem; }
+#app .import-stats { margin-top:16px; }
+#app .import-stats .imp-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; margin:12px 0; }
+#app .import-stats .stat-mini { min-width:0; padding:11px; border:1px solid var(--line); border-radius:10px; background:#f8faf9; }
+#app .import-stats .imp-sample { margin-top:14px; border:1px solid var(--line); border-radius:11px; padding:12px; }
+#app .import-stats .imp-sample summary { cursor:pointer; font-weight:750; color:var(--primary-dark); }
+#app .import-dialog .confirm-actions { position:sticky; bottom:0; padding:12px 0 2px; background:var(--surface,#fff); }
+@media(max-width:760px) {
+ #app .settings-data-grid,#app .settings-preferences-grid { grid-template-columns:1fr; gap:10px; }
+ #app .settings-action-card { min-height:0; padding:15px; }
+ #app .settings-wide-card { flex-direction:column; align-items:flex-start; }
+ #app .settings-action-card .btn { width:100%; }
+ #app .settings-preferences-grid .form-grid { grid-template-columns:1fr; }
+ #app .import-stats .imp-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}

@@ -435,10 +435,17 @@
    */
   function classifyImport(parsedTx, parsedProd, existingTx, existingProd) {
     const existingFp = new Set(existingTx.map((t) => t.fingerprint));
+    /* هوية الصف الطبيعيّة: (بصمة الملف + رقم الصف). إعادة استيراد الملف نفسه
+       لا تُضيف شيئًا حتى لو تغيّر محتوى صفّ ما بين الاستيرادين. */
+    const existingKeys = new Set(existingTx
+      .filter((t) => t && t.sourceFile && t.excelRow != null)
+      .map((t) => t.sourceFile + '#' + t.excelRow));
     const existingCombos = new Set(existingProd.map((p) => p.combo));
     const inFileFp = new Set();
     const newTx = [], dupTx = [], inFileDup = [];
     for (const t of parsedTx) {
+      const rowKey = (t.sourceFile && t.excelRow != null) ? t.sourceFile + '#' + t.excelRow : null;
+      if (rowKey && existingKeys.has(rowKey)) { dupTx.push(t); continue; }
       if (existingFp.has(t.fingerprint)) { dupTx.push(t); continue; }
       if (inFileFp.has(t.fingerprint)) inFileDup.push(t); // kept, counted only
       inFileFp.add(t.fingerprint);
@@ -453,6 +460,10 @@
   }
 
   async function commitImport(parsed, existingTx, existingProd, replaceAll) {
+    /* اختم كل صف ببصمة الملف الذي جاء منه، ليكون (الملف + رقم الصف) هويته */
+    if (parsed.fileFingerprint) {
+      parsed.transactions.forEach((t) => { if (t && t.excelRow != null) t.sourceFile = parsed.fileFingerprint; });
+    }
     const cls = classifyImport(parsed.transactions, parsed.products, existingTx, existingProd);
     if (replaceAll) {
       /* audit fix V1: "استيراد مع الاستبدال" يستبدل نطاق ملف الرصيد فقط
@@ -494,6 +505,125 @@
   }
 
   /* =========================== EXPORTS =========================== */
+
+  /* وصف أوراق الملف قبل الاستيراد: أي ورقة، وإلى أي مجموعة تنتمي، وكم صفًّا
+     فيها، وأول صفوفها بعناوينها كما هي في الملف. ورقة لا تنتمي لشيء تُذكر
+     صراحةً بدل أن تُترك خارج الجرد. */
+  function describeWorkbook(wb) {
+    const out = [];
+    const txName = wb.SheetNames.find((n) => norm(n).includes(norm('انتاج')) || norm(n).includes(norm('مبيعات')) || norm(n).includes(norm('production')));
+    const prodName = wb.SheetNames.find((n) => norm(n).includes(norm('الرصيد')) || norm(n).includes(norm('رصيد')) || norm(n).includes(norm('balance')));
+    for (const name of wb.SheetNames) {
+      const ws = wb.Sheets[name];
+      if (!ws || !ws['!ref']) { out.push({ sheet: name, role: 'empty', rows: 0, headers: [], sample: [] }); continue; }
+      const range = XLSX.utils.decode_range(ws['!ref']);
+      const rows = [];
+      for (let r = range.s.r; r <= Math.min(range.e.r, range.s.r + 6); r++) {
+        const cells = [];
+        for (let c = range.s.c; c <= Math.min(range.e.c, range.s.c + 10); c++) {
+          const cell = ws[XLSX.utils.encode_cell({ r, c })];
+          cells.push(cell && cell.v !== undefined ? String(cell.v) : '');
+        }
+        rows.push(cells);
+      }
+      const dataRows = Math.max(0, range.e.r - range.s.r);
+      const role = name === txName ? 'movements' : (name === prodName ? 'balance' : 'unknown');
+      out.push({ sheet: name, role, rows: dataRows, headers: rows[0] || [], sample: rows.slice(1, 5) });
+    }
+    return out;
+  }
+
+
+  /* مقارنة سجل الرولات في الملف بما هو موجود: تُرجع الفروق بالحقل والقيمة
+     القديمة والجديدة، حتى يرى ما سيتغيّر قبل أن يتغيّر. */
+  function diffRolls(parsedRolls, existingRolls, existingReels) {
+    const byRoll = new Map();
+    for (const r of existingRolls || []) byRoll.set(Number(r.rollNo), r);
+    const byReel = new Map();
+    for (const r of existingReels || []) if (r.rollReel) byReel.set(r.rollReel, r);
+    const changes = [];
+    let sameRolls = 0, sameReels = 0, newRolls = 0, newReels = 0;
+    const push = (kind, code, field, oldV, newV, rowKey) => {
+      if (String(oldV == null ? '' : oldV) === String(newV == null ? '' : newV)) return false;
+      changes.push({ kind, code, field, oldValue: oldV == null ? '' : oldV, newValue: newV == null ? '' : newV, rowKey });
+      return true;
+    };
+    for (const roll of parsedRolls || []) {
+      const cur = byRoll.get(Number(roll.rollNo));
+      if (!cur) { newRolls++; }
+      else {
+        let changed = false;
+        if (push('roll', roll.rollNo, 'gram', cur.gram, roll.gram, 'roll:' + roll.rollNo)) changed = true;
+        if (push('roll', roll.rollNo, 'date', cur.date, roll.date, 'roll:' + roll.rollNo)) changed = true;
+        if (!changed) sameRolls++;
+      }
+      for (const r of roll.reels || []) {
+        const key = roll.rollNo + '|' + r.reelNo;
+        const curR = byReel.get(key);
+        if (!curR) { newReels++; continue; }
+        let changed = false;
+        if (push('reel', key, 'size', curR.size, r.size, 'reel:' + key)) changed = true;
+        if (push('reel', key, 'weight', curR.weight, r.weight, 'reel:' + key)) changed = true;
+        if (push('reel', key, 'gram', curR.gram, r.gram, 'reel:' + key)) changed = true;
+        if (push('reel', key, 'quality', curR.quality, r.quality, 'reel:' + key)) changed = true;
+        if (!changed) sameReels++;
+      }
+    }
+    return { changes, sameRolls, sameReels, newRolls, newReels };
+  }
+
+  /* نسخة كاملة بصيغة إكسل: تُقرأ بالعين وتُحفظ، وليست صيغة الاستعادة.
+     الاستعادة تبقى على ملف JSON. أول ورقة تشرح الملف نفسه. */
+  async function exportFullWorkbook() {
+    const DB = global.DB;
+    const [products, transactions, rolls, reels, permits, customers, suppliers, purchases, receives, supreturns, audit] = await Promise.all([
+      DB.getAll('products'), DB.getAll('transactions'), DB.getAll('rolls'), DB.getAll('reels'),
+      DB.getAll('permits'), DB.getAll('customers'), DB.getAll('suppliers'), DB.getAll('purchases'),
+      DB.getAll('receives'), DB.getAll('supreturns'), DB.getAll('audit'),
+    ]);
+    const sheets = [];
+    const add = (name, aoa) => sheets.push([name, aoa]);
+    add('الحركات', [TX_EXPORT_HEADERS].concat(transactions.map(txToExportRow)));
+    add('الأصناف', [['الصنف', 'الجرام', 'المقاس', 'المصدر']].concat(
+      products.map((p) => [p.quality || '', p.gsm == null ? '' : p.gsm, p.size == null ? '' : p.size, p.source || ''])));
+    add('الرولات والبكر', [['رقم الرول', 'رقم البكرة', 'الصنف', 'الجرام', 'المقاس', 'الوزن (كجم)', 'الحالة', 'تاريخ الإنتاج']].concat(
+      reels.map((r) => [r.rollNo == null ? '' : r.rollNo, r.reelNo == null ? '' : r.reelNo, r.quality || '',
+        r.gram == null ? '' : r.gram, r.size == null ? '' : r.size, r.weight == null ? '' : r.weight, r.status || '', r.date || ''])));
+    add('أذون الصرف', [['رقم الإذن', 'التصنيف', 'العميل', 'التاريخ', 'الحالة', 'عدد البنود']].concat(
+      permits.map((p) => [p.permitNo || '', p.cls || '', p.customer || '', p.date || '', p.status || '', (p.lines || []).length])));
+    add('العملاء', [['الاسم', 'ملاحظات']].concat(customers.map((c) => [c.name || '', c.notes || ''])));
+    add('الموردون', [['الكود', 'الاسم', 'الهاتف', 'العنوان', 'جهة الاتصال']].concat(
+      suppliers.map((x) => [x.code || '', x.name || '', x.phone || '', x.address || '', x.contact || ''])));
+    add('المشتريات', [['الرقم', 'المورد', 'رقم الفاتورة', 'تاريخ الفاتورة', 'الإجمالي', 'المدفوع', 'الحالة']].concat(
+      purchases.map((x) => [x.seq == null ? '' : 'P-' + x.seq, x.supplierName || '', x.supplierInvoiceNo || '', x.invoiceDate || '',
+        x.finalTotal == null ? '' : x.finalTotal, x.paid == null ? '' : x.paid, x.status || ''])));
+    add('الاستلام', [['رقم الشراء', 'رقم الرول', 'البكرة', 'الصنف', 'الجرام', 'المقاس', 'الكمية', 'الوزن', 'التاريخ']].concat(
+      receives.map((x) => [x.purchaseSeq == null ? '' : x.purchaseSeq, x.rollNo == null ? '' : x.rollNo, x.reelNo == null ? '' : x.reelNo,
+        x.quality || '', x.gsm == null ? '' : x.gsm, x.size == null ? '' : x.size, x.qty == null ? '' : x.qty, x.weight == null ? '' : x.weight, x.date || ''])));
+    add('مرتجعات الموردين', [['الرقم', 'المورد', 'التاريخ', 'السبب']].concat(
+      supreturns.map((x) => [x.seq == null ? '' : 'RT-' + x.seq, x.supplierName || '', x.date || '', x.reason || ''])));
+    add('سجل العمليات', [['التاريخ', 'العملية', 'الكيان', 'التفاصيل']].concat(
+      audit.map((a) => [a.at || '', a.action || '', a.entity || '', a.details || ''])));
+
+    const wb = newWb();
+    const takenAt = new Date();
+    const contents = [
+      ['ملف بيانات AMIRIX', ''],
+      ['تاريخ الإنشاء', takenAt.toLocaleString('ar-EG')],
+      ['', ''],
+      ['الورقة', 'عدد الصفوف'],
+    ].concat(sheets.map(([name, aoa]) => [name, Math.max(0, aoa.length - 1)]));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(contents), 'محتويات الملف');
+    for (const [name, aoa] of sheets) {
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = (aoa[0] || []).map(() => ({ wch: 18 }));
+      XLSX.utils.book_append_sheet(wb, ws, name);
+    }
+    const pad = (n) => String(n).padStart(2, '0');
+    XLSX.writeFile(wb, `agrima-data_${takenAt.getFullYear()}${pad(takenAt.getMonth() + 1)}${pad(takenAt.getDate())}_${pad(takenAt.getHours())}${pad(takenAt.getMinutes())}.xlsx`, WRITE_OPTS);
+    return { sheets: sheets.map(([n, a]) => [n, Math.max(0, a.length - 1)]), at: takenAt.toISOString() };
+  }
+
 
   const TX_EXPORT_HEADERS = ['التاريخ', 'الوزن', 'رقم اذن الصرف', 'اسم الصنف', 'اسم العميل',
     'الجرام', 'المقاس', 'اضافه', 'صرف', 'تصفيه', 'ملاحظات'];
@@ -591,9 +721,9 @@
 
   global.EXCEL = {
     SYNONYMS_TX, SYNONYMS_PROD, norm, findSheet, mapColumns, findHeaderRow,
-    excelDateToStr, parseWorkbook, parseWarehouseWorkbook, classifyImport, commitImport,
+    excelDateToStr, parseWorkbook, parseWarehouseWorkbook, describeWorkbook, diffRolls, classifyImport, commitImport,
     fileFingerprint, checkFileImported, logFileImport, buildTxSheet,
-    exportInventory, exportInventoryBuckets, exportTransactions, exportReportAOA, TX_EXPORT_HEADERS,
+    exportInventory, exportInventoryBuckets, exportTransactions, exportReportAOA, exportFullWorkbook, TX_EXPORT_HEADERS,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.EXCEL;
 })(typeof window !== 'undefined' ? window : globalThis);

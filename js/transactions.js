@@ -483,7 +483,7 @@
           && String(r.permitNo || '').trim() === docNoNorm);
         if (taken) {
           allErrors.push({ field: 'docNo',
-            msg: `رقم الإذن "${docNoNorm}" مستخدم مسبقًا في تصنيف ${CLS_LABEL[doc.classification]} — اختر رقمًا آخر` });
+            msg: `رقم الإذن "${docNoNorm}" مستخدم مسبقًا في تصنيف ${CLS_LABEL[doc.classification] || '—'} — اختر رقمًا آخر` });
         }
         allErrors.push(...checkIssueAvailability(all, rows, null));
         if (allErrors.length) { setFail({ type: 'validation', errors: allErrors }); t.abort(); return; }
@@ -493,7 +493,7 @@
         t.objectStore('audit').add({
           entity: 'movement', action: 'add', entityId: null, before: null, after: rows,
           at: new Date().toISOString(),
-          details: `إذن صرف ${docNoNorm} (${CLS_LABEL[doc.classification]}) — العميل: ${doc.customer} — ${rows.length} مقاس`,
+          details: `إذن صرف ${docNoNorm} (${CLS_LABEL[doc.classification] || '—'}) — العميل: ${doc.customer} — ${rows.length} مقاس`,
         });
       };
       return { groupId, added: rows.length };
@@ -528,7 +528,7 @@
           && String(r.permitNo || '').trim() === docNoNorm);
         if (taken) {
           allErrors.push({ field: 'docNo',
-            msg: `رقم الإذن "${docNoNorm}" مستخدم مسبقًا في تصنيف ${CLS_LABEL[classification]} — اختر رقمًا آخر` });
+            msg: `رقم الإذن "${docNoNorm}" مستخدم مسبقًا في تصنيف ${CLS_LABEL[classification] || '—'} — اختر رقمًا آخر` });
         }
         allErrors.push(...checkIssueAvailability(all, rows, groupId));
         if (allErrors.length) { setFail({ type: 'validation', errors: allErrors }); t.abort(); return; }
@@ -539,7 +539,7 @@
         t.objectStore('audit').add({
           entity: 'movement', action: 'edit', entityId: null, before: children, after: rows,
           at: new Date().toISOString(),
-          details: `تعديل إذن صرف ${docNoNorm} (${CLS_LABEL[classification]}) — ${rows.length} مقاس`,
+          details: `تعديل إذن صرف ${docNoNorm} (${CLS_LABEL[classification] || '—'}) — ${rows.length} مقاس`,
         });
       };
       return { removed: null, added: rows.length, groupId };
@@ -604,7 +604,7 @@
             && String(r.permitNo || '').trim() === docNoNorm);
           if (taken) {
             allErrors.push({ field: 'docNo',
-              msg: `رقم الإذن "${docNoNorm}" مستخدم مسبقًا في تصنيف ${CLS_LABEL[classification]} — اختر رقمًا آخر` });
+              msg: `رقم الإذن "${docNoNorm}" مستخدم مسبقًا في تصنيف ${CLS_LABEL[classification] || '—'} — اختر رقمًا آخر` });
           }
         }
         allErrors.push(...checkIssueAvailability(all, rows, isGroup ? groupId : { ids: excludeIds }));
@@ -617,7 +617,7 @@
           entity: 'movement', action: 'edit', entityId: null,
           before: children, after: rows,
           at: new Date().toISOString(),
-          details: `تعديل إذن صرف ${docNoNorm} (${CLS_LABEL[classification]}) — ${rows.length} مقاس`,
+          details: `تعديل إذن صرف ${docNoNorm} (${CLS_LABEL[classification] || '—'}) — ${rows.length} مقاس`,
         });
       };
       return { removed: null, added: rows.length, groupId };
@@ -979,6 +979,43 @@
   }
 
   /* bulk import of historical rolls/reels (details only — no movements) */
+
+  /* تطبيق فروق سجل الرولات: يُحدَّث الحقل الذي تغيّر فقط، ويبقى كل ما عداه
+     كما هو. كل صف يمرّ عبر DB.put فتُسجَّل عنده نسخة الرفع كالمعتاد. */
+  async function applyRollDiffs(changes) {
+    const byRow = new Map();
+    for (const ch of changes || []) {
+      const k = ch.rowKey;
+      if (!byRow.has(k)) byRow.set(k, []);
+      byRow.get(k).push(ch);
+    }
+    let updated = 0;
+    for (const [key, list] of byRow) {
+      const [kind, code] = key.split(':');
+      let row = null;
+      if (kind === 'roll') {
+        const rollNo = Number(code);
+        const found = await global.DB.getAllByIndexRange('rolls', 'rollNo', IDBKeyRange.only(rollNo));
+        row = (found || [])[0] || null;
+      } else {
+        const found = await global.DB.getAllByIndexRange('reels', 'rollReel', IDBKeyRange.only(code));
+        row = (found || [])[0] || null;
+      }
+      if (!row) continue;
+      for (const ch of list) {
+        if (ch.field === 'size') row.size = ch.newValue === '' ? null : Number(ch.newValue);
+        else if (ch.field === 'weight') row.weight = ch.newValue === '' ? null : Number(ch.newValue);
+        else if (ch.field === 'gram') row.gram = ch.newValue === '' ? null : Number(ch.newValue);
+        else if (ch.field === 'quality') row.quality = String(ch.newValue || '');
+        else if (ch.field === 'date') row.date = String(ch.newValue || '');
+      }
+      row.updatedAt = new Date().toISOString();
+      await global.DB.put(kind === 'roll' ? 'rolls' : 'reels', row);
+      updated++;
+    }
+    return { updated };
+  }
+
   function importRolls(rolls, meta) {
     const errors = [];
     const seenRoll = new Set(), seenReel = new Set();
@@ -1546,7 +1583,7 @@
     replaceIssueDocument, replaceIssueVoucher, deleteIssueVoucher, CLS_LABEL, SEQ_KEYS,
     /* rolls & reels */
     REEL_STATUS, nextRollNo, saveRollWithReels, updateReel, deleteReel, deleteRoll,
-    importRolls, findAvailableReels,
+    importRolls, applyRollDiffs, findAvailableReels,
     /* permits */
     savePermitDraft, updatePermitDraft, approvePermit, replacePermit, deletePermit,
     permitLinesToRows, validatePermit, getUsedDocNos, PERMIT_GROUP_PREFIX };

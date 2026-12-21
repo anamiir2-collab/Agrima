@@ -9,11 +9,14 @@
 
   /* ================= Excel import dialog with preview ================= */
 
-  function openImportDialog(replaceMode) {
+  function openImportDialog() {
     const node = el(`<div class="import-dialog">
       <p class="muted">${lang()
-        ? 'ارفع ملف الإكسل (نفس بنية ملف "الرصيد 2025.xlsx"). سيتم كشف التكرارات تلقائيًا وعرض معاينة قبل الحفظ.'
-        : 'Upload the Excel file (same structure as the original). Duplicates are detected and a preview is shown before saving.'}</p>
+        ? 'ارفع ملف «الرصيد 2025.xlsx». سيُقرأ الملف كاملًا، ثم ترى بالأسفل ما سيُكتب وما سيُزال قبل أن تضغط الزر.'
+        : 'Upload the balance file. It is read in full, and below you see what will be written and what will be removed before you press the button.'}</p>
+      <p class="import-note">${lang()
+        ? 'الاستبدال يمسح الحركات والأصناف على هذا الجهاز وعلى الخادم، ويكتب محتوى الملف كما هو. الرولات والبكر وأذون الصرف والعملاء والمشتريات لا تُمسّ.'
+        : 'Replace clears the movements and products on this device and on the server, then writes exactly what the file holds. Rolls, reels, permits, customers and procurement are not touched.'}</p>
       <div class="import-zone" id="imp-zone">
         <input type="file" id="imp-file" accept=".xlsx,.xls" hidden>
         <div class="drop-hint">📁 ${lang() ? 'اختر ملف الإكسل أو اسحبه هنا' : 'Choose the Excel file or drop it here'}</div>
@@ -22,11 +25,11 @@
       <div id="imp-preview"></div>
       <div class="form-error" id="imp-error"></div>
       <div class="confirm-actions">
-        <button class="btn btn-primary" id="imp-commit" disabled>${replaceMode ? (lang() ? 'استبدال بيانات الرصيد' : 'Replace balance data') : (lang() ? 'حفظ السجلات الجديدة' : 'Save new records')}</button>
+        <button class="btn btn-primary" id="imp-commit" disabled>${lang() ? 'استبدال بيانات الرصيد بهذا الملف' : 'Replace balance data with this file'}</button>
         <button class="btn btn-ghost" id="imp-cancel">${t('cancel')}</button>
       </div></div>`);
     openModal(node, {
-      title: replaceMode ? (lang() ? 'استيراد مع استبدال بيانات الرصيد' : 'Import (replace balance data)') : (lang() ? 'استيراد ملف الإكسل' : 'Import Excel file'),
+      title: lang() ? 'استيراد ملف الرصيد' : 'Import the balance file',
       wide: true,
     });
 
@@ -50,19 +53,12 @@
         const buf = await file.arrayBuffer();
         /* بصمة الملف لمنع الاستيراد المكرر (SHA-256 للمحتوى الفعلي) */
         const fingerprint = await global.EXCEL.fileFingerprint(buf);
-        const already = await global.EXCEL.checkFileImported(fingerprint);
-        if (already && !replaceMode) {
-          errBox.textContent = lang()
-            ? `⛔ هذا الملف نفسه تم استيراده سابقًا (${new Date(already.at).toLocaleString('ar-EG')}): ${already.fileName}. الاستيراد المتكرر يمنع مضاعفة الرصيد — لتحديث الحركات استخدم الملف المحدّث (بصمته مختلفة) وسيُضاف الجديد فقط.`
-            : 'This exact file was already imported. Re-importing the same file is blocked to prevent stock duplication.';
-          commitBtn.disabled = true;
-          return;
-        }
         /* NOTE: read WITHOUT cellDates → date cells arrive as Excel serial
            numbers, which excelDateToStr converts deterministically in UTC
            (no timezone drift). */
         const wb = global.XLSX.read(buf);
         parsed = global.EXCEL.parseWorkbook(wb);
+        parsed.sheetsInfo = global.EXCEL.describeWorkbook(wb);
         parsed.fileFingerprint = fingerprint;
         parsed.fileName = file.name;
         existing = {
@@ -81,7 +77,38 @@
     function renderPreview() {
       const s = parsed.stats;
       const box = node.querySelector('#imp-preview');
-      box.innerHTML = `
+      const roleLabel = (r) => ({
+        movements: lang() ? 'الحركات والأصناف' : 'Movements and products',
+        balance: lang() ? 'أرصدة الأصناف' : 'Product balances',
+        unknown: lang() ? 'لا تنتمي لأي مجموعة معروفة — لن تُقرأ' : 'Not a dataset the app knows — it will not be read',
+        empty: lang() ? 'ورقة فارغة' : 'Empty sheet',
+      }[r] || r);
+      const sheetsHtml = (parsed.sheetsInfo || []).map((sh) => {
+        const head = `<tr><td><strong>${esc(sh.sheet)}</strong></td><td>${esc(roleLabel(sh.role))}</td><td class="num">${fmtNum(sh.rows)}</td></tr>`;
+        const sample = (sh.role === 'movements' || sh.role === 'balance') && sh.headers.length
+          ? `<tr><td colspan="3" class="sheet-sample">${[sh.headers].concat(sh.sample || []).map((r) =>
+              '<div class="sheet-row">' + r.map((c) => `<span>${esc(c)}</span>`).join('') + '</div>').join('')}</td></tr>`
+          : '';
+        return head + sample;
+      }).join('');
+      const sheetsTable = `
+        <table class="data-table imp-sheets">
+          <thead><tr><th>${lang() ? 'الورقة في الملف' : 'Sheet in the file'}</th><th>${lang() ? 'تُقرأ كـ' : 'Read as'}</th><th class="num">${lang() ? 'عدد الصفوف' : 'Rows'}</th></tr></thead>
+          <tbody>${sheetsHtml}</tbody>
+        </table>`;
+      const willRemoveTx = Math.max(0, existing.tx.length - cls.dupTx.length);
+      const willRemoveProd = Math.max(0, existing.prod.length - cls.existingProdKept.length);
+      box.innerHTML = sheetsTable + `
+        <table class="data-table imp-recon">
+          <thead><tr><th></th><th class="num">${lang() ? 'في الملف' : 'In the file'}</th><th class="num">${lang() ? 'على هذا الجهاز الآن' : 'On this device now'}</th><th class="num">${lang() ? 'بعد الاستبدال' : 'After replace'}</th></tr></thead>
+          <tbody>
+            <tr><td>${lang() ? 'الحركات' : 'Movements'}</td><td class="num">${fmtNum(parsed.transactions.length)}</td><td class="num">${fmtNum(existing.tx.length)}</td><td class="num"><strong>${fmtNum(parsed.transactions.length)}</strong></td></tr>
+            <tr><td>${lang() ? 'الأصناف' : 'Products'}</td><td class="num">${fmtNum(parsed.products.length)}</td><td class="num">${fmtNum(existing.prod.length)}</td><td class="num"><strong>${fmtNum(parsed.products.length)}</strong></td></tr>
+          </tbody>
+        </table>
+        <p class="muted small imp-remove">${lang()
+          ? `سيُزال من هذا الجهاز ما لا يوجد في الملف: ${fmtNum(willRemoveTx)} حركة و ${fmtNum(willRemoveProd)} صنفًا.`
+          : `Removed from this device because the file does not contain it: ${fmtNum(willRemoveTx)} movements and ${fmtNum(willRemoveProd)} products.`}</p>
         <div class="import-stats">
           <div class="imp-line"><strong>${lang() ? 'الورق المكتشفة' : 'Sheets found'}:</strong> ${s.sheets.map(esc).join(' · ')}
             ${s.balanceSheetFound ? '✓' : '⚠'} ${s.txSheetFound ? '✓' : '⚠'}</div>
@@ -107,7 +134,10 @@
 
     commitBtn.addEventListener('click', async () => {
       if (!parsed) return;
-      if (replaceMode) {
+      /* بوابة الجهاز: الاستيراد العادي (بدون استبدال) لا يُسمح به إذا كان هذا
+         الجهاز لا يطابق الخادم، لأن الفرق بينهما يُنتج صفوفًا مكرّرة لا يمكن
+         تمييزها لاحقًا. الاستبدال يبقى مسموحًا لأنه يمحو النطاق أولًا. */
+      {
         const ok = await confirmDialog({
           title: lang() ? '⚠ استبدال بيانات الرصيد' : 'Replace balance data',
           message: lang()
@@ -119,7 +149,7 @@
       }
       commitBtn.disabled = true;
       try {
-        const res = await global.EXCEL.commitImport(parsed, existing.tx, existing.prod, replaceMode);
+        const res = await global.EXCEL.commitImport(parsed, existing.tx, existing.prod, true);
         closeModal();
         toast(lang()
           ? `تم الاستيراد: ${fmtNum(res.importedTx)} حركة جديدة، ${fmtNum(res.importedProd)} صنف جديد — تم تخطي التكرارات`
@@ -148,7 +178,7 @@
     const [products, transactions, settings, audit, rolls, reels, permits, customers, importlog,
       suppliers, purchases, receives, supreturns, qualityissues] = await Promise.all([
       global.DB.getAll('products'), global.DB.getAll('transactions'),
-      global.DB.getAll('settings'), global.DB.getAudit(2000),
+      global.DB.getAll('settings'), global.DB.getAll('audit'),
       global.DB.getAll('rolls'), global.DB.getAll('reels'),
       global.DB.getAll('permits'), global.DB.getAll('customers'),
       global.DB.getAll('importlog'),
@@ -157,7 +187,7 @@
     ]);
     return {
       app: 'inventory-pwa', schema: 4, exportedAt: new Date().toISOString(),
-      products, transactions, settings, audit: audit.slice(0, 200),
+      products, transactions, settings, audit,
       rolls, reels, permits, customers, importlog,
       suppliers, purchases, receives, supreturns, qualityissues,
       reservationData: collectReservationData(),
@@ -197,6 +227,10 @@
     'agrima_reservation_cancellations',
     'agrima_reservation_delivery_links',
     'agrima_reservation_audit_log',
+    /* daily production figures the daily/monthly reports and the reservation
+       screen keep in localStorage rather than in the database */
+    'agrima_daily_production_reports',
+    'agrima_reservation_daily_production_tons',
   ];
   function collectReservationData() {
     const out = {};
@@ -213,253 +247,176 @@
   global.BACKUP.validateBackupSchema = validateBackupSchema;
   global.BACKUP.BACKUP_STORES = BACKUP_STORES;
 
+  async function downloadBackup() {
+    const payload = await global.BACKUP.buildBackupPayload();
+    const blob = new Blob([JSON.stringify(payload, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a');
+    const d = new Date(); const pad = (n) => String(n).padStart(2, '0');
+    a.href = URL.createObjectURL(blob);
+    a.download = `inventory_backup_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    await global.DB.logAudit({ entity: 'database', action: 'backup', entityId: null, before: null, after: null,
+      details: `tx=${payload.transactions.length}, purchases=${payload.purchases.length}, suppliers=${payload.suppliers.length}` });
+    toast(lang() ? `تم تنزيل النسخة الاحتياطية (${fmtNum(payload.transactions.length)} حركة — ${fmtNum(payload.purchases.length)} فاتورة شراء)` : `backup downloaded (${payload.transactions.length} transactions)`, 'ok');
+    return payload;
+  }
+
+  async function restoreBackup(file) {
+    try {
+      const text = await file.text();
+      let data;
+      try { data = JSON.parse(text); } catch (e) {
+        toast(lang() ? 'الملف ليس JSON صالحًا' : 'Not a valid JSON file', 'err');
+        return;
+      }
+      /* فحص المخطط أولًا — قبل أي تنزيل أو استبدال */
+      const check = global.BACKUP.validateBackupSchema(data);
+      if (check.errors.length) {
+        toast(lang()
+          ? `ملف النسخة الاحتياطية غير صالح: ${check.errors.join(' — ')}`
+          : `Invalid backup file: ${check.errors.join(' — ')}`, 'err', 7000);
+        return;
+      }
+      if (check.unknown.length) {
+        toast(lang()
+          ? `ملاحظة: ملف النسخة يحتوي مفاتيح غير معروفة لهذا الإصدار ولن تُستعاد: ${check.unknown.join('، ')} — الملف الأصلي محفوظ لديك كما هو.`
+          : `Note: unknown keys are not restored: ${check.unknown.join(', ')}`, 'info', 8000);
+      }
+      /* تحذير + نسخة من البيانات الحالية قبل الاستبدال */
+      toast(lang() ? 'سيتم أولًا تنزيل نسخة تلقائية من بياناتك الحالية قبل الاستبدال…' : 'Downloading an automatic backup of current data first…', 'info', 5000);
+      await downloadBackup();
+      const ok = await confirmDialog({
+        title: lang() ? 'استعادة نسخة احتياطية' : 'Restore backup',
+        message: lang()
+          ? `⚠ تحذير: سيتم استبدال جميع البيانات الحالية بمحتوى النسخة (${fmtNum(data.transactions.length)} حركة، ${fmtNum((data.products || []).length)} صنف، ${fmtNum((data.rolls || []).length)} رول، ${fmtNum((data.permits || []).length)} إذن، ${fmtNum((data.purchases || []).length)} فاتورة شراء، ${fmtNum((data.suppliers || []).length)} مورد). تم تنزيل نسخة تلقائية من بياناتك الحالية الآن. متابعة؟`
+          : `Replace ALL current data with the backup? An automatic backup was downloaded first. Continue?`,
+        danger: true, yesLabel: lang() ? 'استبدال البيانات' : 'Replace data',
+      });
+      if (!ok) return;
+      await global.DB.wipeAll();
+      await global.DB.bulkPut('products', data.products || []);
+      await global.DB.bulkPut('transactions', data.transactions || []);
+      await global.DB.bulkPut('rolls', data.rolls || []);
+      await global.DB.bulkPut('reels', data.reels || []);
+      await global.DB.bulkPut('permits', data.permits || []);
+      await global.DB.bulkPut('customers', data.customers || []);
+      await global.DB.bulkPut('importlog', data.importlog || []);
+      /* v9: متاجر المشتريات — اختيارية للتوافق مع النسخ القديمة */
+      await global.DB.bulkPut('suppliers', data.suppliers || []);
+      await global.DB.bulkPut('purchases', data.purchases || []);
+      await global.DB.bulkPut('receives', data.receives || []);
+      await global.DB.bulkPut('supreturns', data.supreturns || []);
+      await global.DB.bulkPut('qualityissues', data.qualityissues || []);
+      /* the activity log is part of the backup too: append it without its
+         device-local row numbers */
+      await global.DB.bulkPut('audit', (data.audit || []).map((r) => {
+        const row = Object.assign({}, r);
+        delete row.id;
+        return row;
+      }));
+      if (data.reservationData) restoreReservationData(data.reservationData);
+      for (const s of data.settings || []) await global.DB.put('settings', s);
+      await global.DB.logAudit({
+        entity: 'database', action: 'restore', entityId: null, before: null, after: null,
+        details: `tx=${(data.transactions || []).length}, prod=${(data.products || []).length}, purchases=${(data.purchases || []).length}, suppliers=${(data.suppliers || []).length}`,
+      });
+      toast(lang() ? 'تمت الاستعادة بنجاح — كل المتاجر القديمة والجديدة محفوظة' : 'restore complete', 'ok');
+      await App.refresh();
+    } catch (e) {
+      console.error(e);
+      toast(lang() ? `فشل الاستعادة: ${e.message}` : `Restore failed: ${e.message}`, 'err');
+    }
+  }
+
   /* ================= Backup & Restore view ================= */
   function renderBackup(host) {
-    host.innerHTML = `
-      <div class="page-head"><h2>${esc(t('backup'))}</h2></div>
-      <div class="grid-2">
-        <div class="card">
-          <h3>📥 ${lang() ? 'استيراد ملف الإكسل' : 'Import Excel file'}</h3>
-          <p class="muted">${lang() ? 'استيراد الملف الأصلي أو ملفات محدثة — مع كشف التكرارات ومعاينة قبل الحفظ. لا يتم حذف أي سجل تاريخي.' : 'Import the original or updated files — duplicates are detected, preview before saving. Historical records are never deleted.'}</p>
-          <div class="btn-row">
-            <button class="btn btn-primary" id="bk-import">📥 ${lang() ? 'استيراد وإضافة' : 'Import & merge'}</button>
-            <button class="btn btn-warn" id="bk-import-replace">♻️ ${lang() ? 'استيراد مع الاستبدال' : 'Import & replace'}</button>
-          </div>
-          <div id="bk-lastimport" class="muted small"></div>
-        </div>
-        <div class="card">
-          <h3>📤 ${lang() ? 'تصدير الإكسل' : 'Excel export'}</h3>
-          <p class="muted">${lang() ? 'تصدير رصيد المخزن أو سجل الحركات كاملًا بصيغة إكسل.' : 'Export inventory balances or the full transaction log.'}</p>
-          <div class="btn-row">
-            <button class="btn btn-primary" id="bk-exp-inv">📊 ${lang() ? 'تصدير الأرصدة' : 'Export balances'}</button>
-            <button class="btn btn-primary" id="bk-exp-tx">🧾 ${lang() ? 'تصدير الحركات' : 'Export transactions'}</button>
-          </div>
-        </div>
-        <div class="card">
-          <h3>💾 ${lang() ? 'نسخة احتياطية كاملة (JSON)' : 'Full JSON backup'}</h3>
-          <p class="muted">${lang() ? `تشمل: الرصيد الافتتاحي، الحركات، الرولات، البكر وحالاتها، أذون الصرف والتسلسلين، العملاء، الأصناف، الإعدادات، الموردين وفواتير الشراء وروابط الاستلام والمرتجعات (${fmtNum(App.state.transactions.length)} حركة — ${(App.state.permits || []).length} إذن).` : `Full backup of every store.`}</p>
-          <div class="btn-row">
-            <button class="btn btn-primary" id="bk-dl">💾 ${lang() ? 'تنزيل نسخة احتياطية' : 'Download backup'}</button>
-            <button class="btn btn-warn" id="bk-restore">♻️ ${lang() ? 'استعادة من ملف' : 'Restore from file'}</button>
-            <input type="file" id="bk-file" accept=".json" hidden>
-          </div>
-        </div>
-        <div class="card">
-          <h3>🗂 ${lang() ? 'سجل التدقيق' : 'Audit log'}</h3>
-          <p class="muted">${lang() ? 'آخر العمليات المسجلة (إضافة/تعديل/حذف/استيراد).' : 'Latest recorded operations.'}</p>
-          <div id="bk-audit" class="audit-list small"></div>
-        </div>
-      </div>`;
-
-    host.querySelector('#bk-import').addEventListener('click', () => openImportDialog(false));
-    host.querySelector('#bk-import-replace').addEventListener('click', () => openImportDialog(true));
-    host.querySelector('#bk-exp-inv').addEventListener('click', () => {
-      global.EXCEL.exportInventoryBuckets([...App.state.balancesW.values()], App.state.settings.weightFactor);
-      toast(lang() ? 'تم التنزيل' : 'downloaded', 'ok');
-    });
-    host.querySelector('#bk-exp-tx').addEventListener('click', () => {
-      global.EXCEL.exportTransactions(App.state.transactions);
-      toast(lang() ? 'تم التنزيل' : 'downloaded', 'ok');
-    });
-    host.querySelector('#bk-dl').addEventListener('click', downloadBackup);
-    host.querySelector('#bk-restore').addEventListener('click', () => host.querySelector('#bk-file').click());
-    host.querySelector('#bk-file').addEventListener('change', (e) => { if (e.target.files[0]) restoreBackup(e.target.files[0]); });
-
-    /* last import info */
-    global.DB.getSetting('lastImport', null).then((li) => {
-      const box = host.querySelector('#bk-lastimport');
-      if (li) box.textContent = lang()
-        ? `آخر استيراد: ${new Date(li.at).toLocaleString('ar-EG')} — جديد: ${li.newTx} — تكرار تم تخطيه: ${li.dupTx + li.inFileDup} — أصناف جديدة: ${li.newProd}`
-        : `Last import: ${li.at} — new: ${li.newTx} — duplicates skipped: ${li.dupTx + li.inFileDup}`;
-    });
-
-    /* audit log */
-    global.DB.getAudit(12).then((rows) => {
-      const box = host.querySelector('#bk-audit');
-      box.innerHTML = rows.length ? rows.map((r) => {
-        const act = { add: '➕', edit: '✎', delete: '🗑', import: '📥', 'import-replace': '♻️', restore: '♻️', backup: '💾' }[r.action] || '•';
-        const entity = { transaction: lang() ? 'حركة' : 'tx', movement: lang() ? 'حركة مجمعة' : 'movement', product: lang() ? 'صنف' : 'product', database: lang() ? 'قاعدة البيانات' : 'database' }[r.entity] || r.entity;
-        return `<div class="audit-row">${act} ${esc(entity)} — ${esc(r.action)} — ${new Date(r.at).toLocaleString('ar-EG')} ${r.details ? `<span class="muted">${esc(r.details)}</span>` : ''}</div>`;
-      }).join('') : `<div class="muted">${lang() ? 'لا توجد عمليات بعد' : 'no operations yet'}</div>`;
-    });
-
-    /* ---------- JSON backup / restore ----------
-       v9 (schema 4): uses the shared module helpers BACKUP.buildBackupPayload
-       and BACKUP.validateBackupSchema — every store (old + procurement) is
-       included, the schema is validated BEFORE anything is replaced, an
-       automatic backup of current data is downloaded first, old backups
-       (schema 1/2/3 without the new stores) restore fine, and unknown keys
-       are reported — never silently discarded. */
-    function restoreReservationData(resv) {
-      if (!resv || typeof resv !== 'object') return;
-      for (const k of RESV_LS_KEYS) {
-        if (resv[k] === undefined) continue;
-        try { global.localStorage.setItem(k, JSON.stringify(resv[k])); } catch (e2) { /* تجاهل بأمان */ }
-      }
-    }
-
-    async function downloadBackup() {
-      const payload = await global.BACKUP.buildBackupPayload();
-      const blob = new Blob([JSON.stringify(payload, null, 1)], { type: 'application/json' });
-      const a = document.createElement('a');
-      const d = new Date(); const pad = (n) => String(n).padStart(2, '0');
-      a.href = URL.createObjectURL(blob);
-      a.download = `inventory_backup_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.json`;
-      a.click();
-      URL.revokeObjectURL(a.href);
-      await global.DB.logAudit({ entity: 'database', action: 'backup', entityId: null, before: null, after: null,
-        details: `tx=${payload.transactions.length}, purchases=${payload.purchases.length}, suppliers=${payload.suppliers.length}` });
-      toast(lang() ? `تم تنزيل النسخة الاحتياطية (${fmtNum(payload.transactions.length)} حركة — ${fmtNum(payload.purchases.length)} فاتورة شراء)` : `backup downloaded (${payload.transactions.length} transactions)`, 'ok');
-      return payload;
-    }
-
-    async function restoreBackup(file) {
-      try {
-        const text = await file.text();
-        let data;
-        try { data = JSON.parse(text); } catch (e) {
-          toast(lang() ? 'الملف ليس JSON صالحًا' : 'Not a valid JSON file', 'err');
-          return;
-        }
-        /* فحص المخطط أولًا — قبل أي تنزيل أو استبدال */
-        const check = global.BACKUP.validateBackupSchema(data);
-        if (check.errors.length) {
-          toast(lang()
-            ? `ملف النسخة الاحتياطية غير صالح: ${check.errors.join(' — ')}`
-            : `Invalid backup file: ${check.errors.join(' — ')}`, 'err', 7000);
-          return;
-        }
-        if (check.unknown.length) {
-          toast(lang()
-            ? `ملاحظة: ملف النسخة يحتوي مفاتيح غير معروفة لهذا الإصدار ولن تُستعاد: ${check.unknown.join('، ')} — الملف الأصلي محفوظ لديك كما هو.`
-            : `Note: unknown keys are not restored: ${check.unknown.join(', ')}`, 'info', 8000);
-        }
-        /* تحذير + نسخة من البيانات الحالية قبل الاستبدال */
-        toast(lang() ? 'سيتم أولًا تنزيل نسخة تلقائية من بياناتك الحالية قبل الاستبدال…' : 'Downloading an automatic backup of current data first…', 'info', 5000);
-        await downloadBackup();
-        const ok = await confirmDialog({
-          title: lang() ? 'استعادة نسخة احتياطية' : 'Restore backup',
-          message: lang()
-            ? `⚠ تحذير: سيتم استبدال جميع البيانات الحالية بمحتوى النسخة (${fmtNum(data.transactions.length)} حركة، ${fmtNum((data.products || []).length)} صنف، ${fmtNum((data.rolls || []).length)} رول، ${fmtNum((data.permits || []).length)} إذن، ${fmtNum((data.purchases || []).length)} فاتورة شراء، ${fmtNum((data.suppliers || []).length)} مورد). تم تنزيل نسخة تلقائية من بياناتك الحالية الآن. متابعة؟`
-            : `Replace ALL current data with the backup? An automatic backup was downloaded first. Continue?`,
-          danger: true, yesLabel: lang() ? 'استبدال البيانات' : 'Replace data',
-        });
-        if (!ok) return;
-        await global.DB.wipeAll();
-        await global.DB.bulkPut('products', data.products || []);
-        await global.DB.bulkPut('transactions', data.transactions || []);
-        await global.DB.bulkPut('rolls', data.rolls || []);
-        await global.DB.bulkPut('reels', data.reels || []);
-        await global.DB.bulkPut('permits', data.permits || []);
-        await global.DB.bulkPut('customers', data.customers || []);
-        await global.DB.bulkPut('importlog', data.importlog || []);
-        /* v9: متاجر المشتريات — اختيارية للتوافق مع النسخ القديمة */
-        await global.DB.bulkPut('suppliers', data.suppliers || []);
-        await global.DB.bulkPut('purchases', data.purchases || []);
-        await global.DB.bulkPut('receives', data.receives || []);
-        await global.DB.bulkPut('supreturns', data.supreturns || []);
-        await global.DB.bulkPut('qualityissues', data.qualityissues || []);
-        if (data.reservationData) restoreReservationData(data.reservationData);
-        for (const s of data.settings || []) await global.DB.put('settings', s);
-        await global.DB.logAudit({
-          entity: 'database', action: 'restore', entityId: null, before: null, after: null,
-          details: `tx=${(data.transactions || []).length}, prod=${(data.products || []).length}, purchases=${(data.purchases || []).length}, suppliers=${(data.suppliers || []).length}`,
-        });
-        toast(lang() ? 'تمت الاستعادة بنجاح — كل المتاجر القديمة والجديدة محفوظة' : 'restore complete', 'ok');
-        await App.refresh();
-      } catch (e) {
-        console.error(e);
-        toast(lang() ? `فشل الاستعادة: ${e.message}` : `Restore failed: ${e.message}`, 'err');
-      }
-    }
+    /* الدمج: النسخ الاحتياطي والاستيراد والتصدير شاشة واحدة (#data).
+       الرابط القديم #backup ما زال يعمل ويحوّل إليها. */
+    host.innerHTML = '<div class="card"><p class="muted">' + (lang() ? 'انتقلت هذه الشاشة إلى قسم البيانات.' : 'This screen moved into the Data section.') + '</p></div>';
+    setTimeout(() => { location.hash = '#data'; }, 10);
   }
 
   /* ================= Settings view ================= */
   function renderSettings(host) {
     host.innerHTML = `
-      <div class="page-head settings-page-head">
-        <div><h2>${lang() ? 'الإعدادات والبيانات' : 'Settings & Data'}</h2><p class="muted small">${lang() ? 'إدارة بيانات النظام والنسخ الاحتياطي وإعدادات التشغيل من مكان واحد.' : 'Manage system data, backups and operating preferences in one place.'}</p></div>
+      <div class="page-head"><h2>${esc(t('settings'))}</h2></div>
+
+      <h3 class="data-h">١. ${lang() ? 'الشركة وترقيم المستندات' : 'Company and document numbering'}</h3>
+      <div class="card set-card">
+        <div class="set-row">
+          <div class="set-label">
+            <strong>${lang() ? 'اسم الشركة' : 'Company name'}</strong>
+            <span class="muted small">${lang() ? 'يظهر في رؤوس كل التقارير المطبوعة. إن تُرك فارغًا تُستخدم الهوية الرسمية «اجريماسترز للاستثمار والتنمية الزراعية».' : 'Shown in every printed report header. Left empty, the official company name is used.'}</span>
+          </div>
+          <div class="set-control">
+            <input id="set-company" type="text" value="${esc(App.state.settings.companyName)}" placeholder="${lang() ? 'اجريماسترز للاستثمار والتنمية الزراعية' : 'Company name'}">
+            <button class="btn btn-primary" id="set-save-co">${t('save')}</button>
+          </div>
+        </div>
+        <div class="set-row">
+          <div class="set-label">
+            <strong>${lang() ? 'الرقم القادم لأذون الصرف' : 'Next issue-document number'}</strong>
+            <span class="muted small">${lang() ? 'تسلسلان مستقلان: ضريبي وغير ضريبي. تغيير الرقم هنا لا يعدّل أي إذن محفوظ، والتكرار داخل التصنيف يُرفض عند الحفظ.' : 'Two independent sequences, tax and non-tax. Changing a number never edits saved documents; duplicates within a classification are rejected on save.'}</span>
+          </div>
+          <div class="set-control">
+            <label class="set-mini"><span>${lang() ? 'ضريبي' : 'Tax'}</span><input id="set-seq-tax" type="number" min="1" step="1"></label>
+            <label class="set-mini"><span>${lang() ? 'غير ضريبي' : 'Non-tax'}</span><input id="set-seq-nontax" type="number" min="1" step="1"></label>
+            <button class="btn btn-primary" id="set-save-seq">${lang() ? 'حفظ الترقيم' : 'Save numbering'}</button>
+          </div>
+        </div>
       </div>
 
-      <section class="settings-section">
-        <h3 class="settings-section-title">١. ${lang() ? 'إدخال البيانات' : 'Import data'}</h3>
-        <div class="settings-data-grid">
-          <article class="card settings-action-card">
-            <div><h3>${lang() ? 'استيراد ملف الرصيد والحركات' : 'Import balance & movements'}</h3><p class="muted small">${lang() ? 'استيراد ملف الإكسل مع كشف التكرارات ومعاينة البيانات قبل الحفظ. يمكنك اختيار الإضافة أو الاستبدال.' : 'Import an Excel file with duplicate detection and a preview before saving.'}</p></div>
-            <button class="btn btn-warn" id="set-import-balance">${lang() ? 'استيراد ملف الرصيد' : 'Import balance file'}</button>
-          </article>
-          <article class="card settings-action-card">
-            <div><h3>${lang() ? 'استيراد مع استبدال بيانات الرصيد' : 'Import with balance replacement'}</h3><p class="muted small">${lang() ? 'استيراد الملف مع استبدال بيانات الرصيد الحالية بعد مراجعة المعاينة والتأكيد.' : 'Import the file and replace current balance data after preview and confirmation.'}</p></div>
-            <button class="btn btn-primary" id="set-import-details">${lang() ? 'استيراد مع الاستبدال' : 'Import & replace'}</button>
-          </article>
-        </div>
-      </section>
-
-      <section class="settings-section">
-        <h3 class="settings-section-title">٢. ${lang() ? 'إخراج البيانات' : 'Export data'}</h3>
-        <article class="card settings-action-card settings-wide-card">
-          <div><h3>${lang() ? 'تصدير البيانات وملفات Excel' : 'Export data & Excel files'}</h3><p class="muted small">${lang() ? 'تصدير الأرصدة والحركات والرولات والبكر وأذون الصرف والتقارير من شاشة الاستيراد والتصدير.' : 'Export balances, movements, rolls, reels, issue documents and reports.'}</p></div>
-          <button class="btn btn-primary" id="set-open-import-export">${lang() ? 'فتح الاستيراد والتصدير' : 'Open import & export'}</button>
-        </article>
-      </section>
-
-      <section class="settings-section">
-        <h3 class="settings-section-title">٣. ${lang() ? 'النسخ الاحتياطي والاستعادة' : 'Backup & restore'}</h3>
-        <div class="settings-data-grid">
-          <article class="card settings-action-card">
-            <div><h3>${lang() ? 'نسخة احتياطية كاملة (JSON)' : 'Full backup (JSON)'}</h3><p class="muted small">${lang() ? 'نسخة تشمل بيانات النظام وسجلاته وإعداداته لاستعادتها عند الحاجة.' : 'A complete copy of system data, records and settings.'}</p></div>
-            <button class="btn btn-primary" id="set-open-backup">${lang() ? 'إدارة النسخ الاحتياطي' : 'Manage backups'}</button>
-          </article>
-          <article class="card settings-action-card">
-            <div><h3>${lang() ? 'استعادة نسخة احتياطية' : 'Restore backup'}</h3><p class="muted small">${lang() ? 'راجع محتوى النسخة قبل تأكيد الاستعادة. يتم التنبيه قبل استبدال البيانات الحالية.' : 'Review backup contents before confirming a restore.'}</p></div>
-            <button class="btn btn-warn" id="set-open-restore">${lang() ? 'فتح الاستعادة' : 'Open restore'}</button>
-          </article>
-        </div>
-      </section>
-
-      <section class="settings-section">
-        <h3 class="settings-section-title">٤. ${lang() ? 'إعدادات النظام' : 'System preferences'}</h3>
-        <div class="settings-preferences-grid">
-          <article class="card">
-            <h3>${lang() ? 'بيانات الشركة' : 'Company details'}</h3>
-            <label class="field"><span>${lang() ? 'اسم الشركة' : 'Company name'}</span><input id="set-company" type="text" value="${esc(App.state.settings.companyName)}" placeholder="${lang() ? 'افتراضي: اجريماسترز للاستثمار والتنمية الزراعية' : 'Default company name'}"></label>
-            <p class="muted small">${lang() ? 'يظهر الاسم في رؤوس التقارير المطبوعة.' : 'Shown in printed report headers.'}</p>
-            <button class="btn btn-primary" id="set-save-co">${t('save')}</button>
-          </article>
-          <article class="card">
-            <h3>${lang() ? 'لغة الواجهة' : 'Interface language'}</h3>
-            <label class="field"><span>${lang() ? 'اللغة' : 'Language'}</span><select id="set-lang"><option value="ar" ${UI.getLang() === 'ar' ? 'selected' : ''}>العربية (RTL)</option><option value="en" ${UI.getLang() === 'en' ? 'selected' : ''}>English (LTR)</option></select></label>
-            <p class="muted small">${lang() ? 'يمكن تغيير لغة عرض النظام في أي وقت.' : 'Change the interface language at any time.'}</p>
-          </article>
-          <article class="card">
-            <h3>${lang() ? 'معامل الوزن' : 'Weight factor'}</h3>
-            <p class="muted small">${lang() ? 'الوزن = المقاس × الرصيد × المعامل. القيمة الأصلية 7.5.' : 'Weight = size × balance × factor. Original value: 7.5.'}</p>
-            <label class="field"><span>${lang() ? 'المعامل' : 'Factor'}</span><input id="set-wf" type="number" step="0.1" min="0" value="${App.state.settings.weightFactor}"></label>
+      <h3 class="data-h">٢. ${lang() ? 'الوحدات والافتراضات' : 'Units and defaults'}</h3>
+      <div class="card set-card">
+        <div class="set-row">
+          <div class="set-label">
+            <strong>${lang() ? 'معامل الوزن' : 'Weight factor'}</strong>
+            <span class="muted small">${lang() ? 'الوزن = المقاس × الرصيد × المعامل. القيمة الأصلية في ملف الإكسل 7.5 — لا تغيّرها إلا إذا تغيّرت طريقة الحساب.' : 'Weight = size × balance × factor. Original Excel value 7.5 — change it only if the calculation itself changed.'}</span>
+          </div>
+          <div class="set-control">
+            <input id="set-wf" type="number" step="0.1" min="0" value="${App.state.settings.weightFactor}">
             <button class="btn btn-primary" id="set-save-wf">${t('save')}</button>
-          </article>
-          <article class="card">
-            <h3>${lang() ? 'ترقيم أذون الصرف' : 'Issue document numbering'}</h3>
-            <p class="muted small">${lang() ? 'تسلسلان مستقلان. تغيير الأرقام لا يعدّل الأذون المحفوظة والتكرار يُرفض عند الحفظ.' : 'Independent sequences. Saved documents are never changed.'}</p>
-            <div class="form-grid">
-              <label class="field"><span>${lang() ? 'الرقم القادم — ضريبي' : 'Next number — tax'}</span><input id="set-seq-tax" type="number" min="1" step="1"></label>
-              <label class="field"><span>${lang() ? 'الرقم القادم — غير ضريبي' : 'Next number — non-tax'}</span><input id="set-seq-nontax" type="number" min="1" step="1"></label>
-            </div>
-            <button class="btn btn-primary" id="set-save-seq">${t('save')}</button>
-          </article>
-          <article class="card danger-zone">
-            <h3>${lang() ? 'منطقة الخطر' : 'Danger zone'}</h3>
-            <p class="muted small">${lang() ? 'حذف كل البيانات نهائيًا. العملية يدوية وتتطلب كتابة كلمة التأكيد.' : 'Permanently delete all data. Requires typed confirmation.'}</p>
-            <button class="btn btn-danger" id="set-wipe">${lang() ? 'حذف كل البيانات' : 'Delete all data'}</button>
-          </article>
+          </div>
         </div>
-      </section>`;
+      </div>
 
+      <h3 class="data-h">٣. ${lang() ? 'المظهر واللغة' : 'Appearance and language'}</h3>
+      <div class="card set-card">
+        <div class="set-row">
+          <div class="set-label">
+            <strong>${lang() ? 'لغة الواجهة' : 'Interface language'}</strong>
+            <span class="muted small">${lang() ? 'الأرقام تُعرض دائمًا بالأرقام الغربية في اللغتين، لضمان دقة القيود.' : 'Numbers always use western digits in both languages.'}</span>
+          </div>
+          <div class="set-control">
+            <select id="set-lang">
+              <option value="ar" ${UI.getLang() === 'ar' ? 'selected' : ''}>العربية (RTL)</option>
+              <option value="en" ${UI.getLang() === 'en' ? 'selected' : ''}>English (LTR)</option>
+            </select>
+          </div>
+        </div>
+        <div class="set-row">
+          <div class="set-label">
+            <strong>${lang() ? 'الوضع الليلي' : 'Dark mode'}</strong>
+            <span class="muted small">${lang() ? 'نفس المفتاح الموجود في الشريط العلوي — من هنا أو من هناك، الحالة واحدة.' : 'The same switch as the top bar: either one changes the same setting.'}</span>
+          </div>
+          <div class="set-control">
+            <button class="btn btn-ghost" id="set-theme">${document.documentElement.dataset.theme === 'dark' ? (lang() ? 'الوضع النهاري' : 'Light mode') : (lang() ? 'الوضع الليلي' : 'Dark mode')}</button>
+          </div>
+        </div>
+      </div>
 
-    host.querySelector('#set-import-balance').addEventListener('click', () => global.BACKUP.openImportDialog(false));
-    host.querySelector('#set-import-details').addEventListener('click', () => global.BACKUP.openImportDialog(true));
-    host.querySelector('#set-open-import-export').addEventListener('click', () => App.navigate('backup'));
-    host.querySelector('#set-open-backup').addEventListener('click', () => App.navigate('backup'));
-    host.querySelector('#set-open-restore').addEventListener('click', () => App.navigate('backup'));
+      <h3 class="data-h danger-h">٤. ${lang() ? 'حذف البيانات نهائيًا' : 'Permanent deletion'}</h3>
+      <div class="card set-card danger-zone">
+        <div class="set-row">
+          <div class="set-label">
+            <strong>${lang() ? 'حذف كل البيانات' : 'Delete all data'}</strong>
+            <span class="muted small">${lang() ? 'لا يُحذف أي شيء تلقائيًا. هذا الزر يدوي ويتطلب كتابة كلمة التأكيد. نزّل نسخة احتياطية أولًا.' : 'Nothing is deleted automatically. Manual only, and it asks you to type a confirmation word. Download a backup first.'}</span>
+          </div>
+          <div class="set-control"><button class="btn btn-danger" id="set-wipe">${lang() ? 'حذف كل البيانات' : 'Delete all data'}</button></div>
+        </div>
+      </div>`;
+
     /* document numbering sequences (independent tax / non-tax) */
     global.TX.nextDocNumbers().then((n) => {
       const taxIn = host.querySelector('#set-seq-tax');
@@ -540,46 +497,86 @@
         await App.refresh();
       });
     });
+    /* dark mode: the same switch as the top bar, not a second copy of the state */
+    host.querySelector('#set-theme').addEventListener('click', () => {
+      const btn = document.querySelector('.topbar .theme-toggle');
+      if (btn) btn.click();
+      const nowDark = document.documentElement.dataset.theme === 'dark';
+      host.querySelector('#set-theme').textContent = nowDark
+        ? (lang() ? 'الوضع النهاري' : 'Light mode')
+        : (lang() ? 'الوضع الليلي' : 'Dark mode');
+    });
   }
 
   /* ================= الاستيراد والتصدير ================= */
   function renderImportExport(host) {
     host.innerHTML = `
-      <div class="page-head"><h2>${lang() ? 'الاستيراد والتصدير' : 'Import & Export'}</h2></div>
+      <div class="page-head"><h2>${lang() ? 'البيانات' : 'Data'}</h2></div>
+
+      <h3 class="data-h">١. ${lang() ? 'إدخال البيانات' : 'Bring data in'}</h3>
       <div class="grid-2">
         <div class="card">
-          <h3>📥 ${lang() ? 'ملف «الرصيد 2025» — مصدر الرصيد الافتتاحي والحركات' : 'Balance file (opening + movements)'}</h3>
-          <p class="muted small">${lang() ? 'يستورد شيت «انتاج و مبيعات» كاملًا (رصيد أول المدة + الإنتاج + الصرف) وشيت «الرصيد» كقائمة أصناف مرجعية. الرصيد يُحسب من الحركات ولا يُجمع أبدًا مع ملف التفاصيل. بصمة الملف تمنع إعادة استيراد الملف نفسه، والصفوف المكررة تُتخطى تلقائيًا.'
-            : 'Imports the movements sheet (opening + production + dispatch). Balance is computed from movements only.'}</p>
+          <h3>📥 ${lang() ? 'ملف «الرصيد 2025» — الحركات والأصناف' : 'Balance file — movements and products'}</h3>
+          <p class="muted small">${lang()
+            ? 'يستبدل الحركات والأصناف فقط بمحتوى الملف. الرولات والبكر والأذون والعملاء والمشتريات لا تُمسّ.'
+            : 'Replaces movements and products only with what the file holds. Rolls, reels, permits, customers and procurement are untouched.'}</p>
           <div class="btn-row">
-            <button class="btn btn-primary" id="ie-bal">📥 ${lang() ? 'استيراد وإضافة' : 'Import & merge'}</button>
-            <button class="btn btn-warn" id="ie-bal-replace">♻️ ${lang() ? 'استيراد مع الاستبدال' : 'Import & replace'}</button>
+            <button class="btn btn-warn" id="ie-bal-replace">♻️ ${lang() ? 'استيراد ملف الرصيد' : 'Import the balance file'}</button>
           </div>
         </div>
         <div class="card">
-          <h3>🗂 ${lang() ? 'ملف «اجمالي المخزن 2025» — تفاصيل الرولات والبكر' : 'Warehouse details file (rolls & reels)'}</h3>
-          <p class="muted small">${lang() ? 'يقرأ شيت «اجمالي الاكواد»: رقم الرول/البكرة، المقاس، الوزن (كجم)، الجرام، الصنف، تاريخ الإنتاج. يُخزن كسجل تفاصيل فقط بحالة «غير محددة» — لا يضاف إلى الرصيد مرة أخرى (قاعدة منع مضاعفة المخزون). البكر التي يتعذر ربطها برصيد افتتاحي تبقى غير محددة.'
-            : 'Parses all sheets into roll/reel detail records with status «undefined» — never added to the balance.'}</p>
+          <h3>🗂 ${lang() ? 'ملف «اجمالي المخزن 2025» — تفاصيل الرولات والبكر' : 'Warehouse file — roll and reel details'}</h3>
+          <p class="muted small">${lang()
+            ? 'يقرأ شيت «اجمالي الاكواد»: رقم الرول/البكرة، المقاس، الوزن، الجرام، تاريخ الإنتاج. تفاصيل فقط — لا تُضاف إلى الرصيد.'
+            : 'Reads the codes sheet: roll/reel number, size, weight, gram, production date. Details only — never added to the balance.'}</p>
           <div class="btn-row">
-            <button class="btn btn-primary" id="ie-wh">🗂 ${lang() ? 'استيراد التفاصيل' : 'Import details'}</button>
+            <button class="btn btn-primary" id="ie-wh">🗂 ${lang() ? 'إضافة الرولات الناقصة' : 'Add the missing rolls'}</button>
+            <button class="btn btn-warn" id="ie-wh-update">✎ ${lang() ? 'تحديث الرولات من الملف' : 'Update rolls from the file'}</button>
           </div>
           <div id="ie-lastwh" class="muted small"></div>
         </div>
+      </div>
+
+      <h3 class="data-h">٢. ${lang() ? 'إخراج البيانات' : 'Take data out'}</h3>
+      <div class="card">
+        <h3>📊 ${lang() ? 'نسخة إكسل كاملة' : 'A full Excel copy'}</h3>
+        <p class="muted small">${lang()
+          ? 'ملف واحد بورقة لكل مجموعة: الحركات، الأصناف، الرولات والبكر، أذون الصرف، العملاء، الموردون، المشتريات، الاستلام، المرتجعات، سجل العمليات — وأول ورقة تشرح محتوى الملف وتاريخه. للقراءة والحفظ، وليست صيغة استعادة.'
+          : 'One workbook with a sheet per dataset — movements, products, rolls and reels, permits, customers, suppliers, purchases, receives, returns and the activity log — with a first sheet explaining what is inside and when it was taken. For reading and keeping; it is not the restore format.'}</p>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="ie-exp-all">📊 ${lang() ? 'تنزيل نسخة إكسل كاملة' : 'Download the full Excel copy'}</button>
+        </div>
+      </div>
+
+      <h3 class="data-h">٣. ${lang() ? 'النسخ الاحتياطي والاستعادة' : 'Backup and restore'}</h3>
+      <div class="grid-2">
         <div class="card">
-          <h3>📤 ${lang() ? 'تصدير Excel' : 'Excel export'}</h3>
-          <p class="muted">${lang() ? 'تصدير الأرصدة أو سجل الحركات أو الرولات والبكر أو أذون الصرف.' : 'Export balances, movements, rolls & reels or permits.'}</p>
+          <h3>💾 ${lang() ? 'نسخة كاملة (JSON)' : 'Full backup (JSON)'}</h3>
+          <p class="muted small">${lang()
+            ? 'تحتوي كل شيء: الحركات والأصناف والرولات والبكر والأذون والعملاء والمشتريات والإعدادات.'
+            : 'Contains everything: movements, products, rolls, reels, permits, customers, procurement and settings.'}</p>
           <div class="btn-row">
-            <button class="btn btn-primary" id="ie-exp-inv">📊 ${lang() ? 'الأرصدة' : 'Balances'}</button>
-            <button class="btn btn-primary" id="ie-exp-tx">🧾 ${lang() ? 'الحركات' : 'Movements'}</button>
-            <button class="btn btn-primary" id="ie-exp-rolls">🗂 ${lang() ? 'الرولات والبكر' : 'Rolls & reels'}</button>
+            <button class="btn btn-primary" id="ie-dl">💾 ${lang() ? 'تنزيل نسخة احتياطية' : 'Download a backup'}</button>
           </div>
         </div>
         <div class="card">
-          <h3>ℹ️ ${lang() ? 'قاعدة منع مضاعفة المخزون' : 'No-double-count rule'}</h3>
-          <p class="muted small">${lang() ? 'الرصيد 2025 = مصدر الرصيد الافتتاحي والحركات. اجمالي المخزن 2025 = مصدر تفاصيل الرولات والبكر فقط. لا يجمع التطبيق عدد البكر في الملفين أبدًا، والبكر القديمة غير القابلة للربط تبقى «غير محددة» ولا تضاف للرصيد تلقائيًا.'
-            : 'The balance file is the only balance source; the details file never adds stock.'}</p>
+          <h3>♻️ ${lang() ? 'استعادة من نسخة احتياطية' : 'Restore from a backup'}</h3>
+          <p class="muted small">${lang()
+            ? 'تستبدل كل البيانات الحالية بمحتوى النسخة. ليست استيراد الرصيد أعلاه: ذاك يمسّ الحركات والأصناف فقط.'
+            : 'Replaces all current data with the contents of the backup. It is not the balance import above: that one touches movements and products only.'}</p>
+          <div class="btn-row">
+            <button class="btn btn-warn" id="ie-restore">♻️ ${lang() ? 'استعادة من ملف' : 'Restore from a file'}</button>
+            <input type="file" id="ie-file" accept=".json" hidden>
+          </div>
         </div>
-      </div>`;
+      </div>
+
+      <p class="muted small data-links">${lang() ? 'سجل العمليات في شاشته: ' : 'The activity log has its own screen: '}<a href="#audit">${lang() ? 'سجل العمليات' : 'Activity log'}</a> · ${lang() ? 'حذف البيانات نهائيًا من ' : 'Permanent deletion lives in '}<a href="#settings">${lang() ? 'الإعدادات' : 'Settings'}</a>.</p>`;
+    host.querySelector('#ie-dl').addEventListener('click', downloadBackup);
+    host.querySelector('#ie-restore').addEventListener('click', () => host.querySelector('#ie-file').click());
+    host.querySelector('#ie-file').addEventListener('change', (e) => { if (e.target.files[0]) restoreBackup(e.target.files[0]); });
+
+
     global.DB.getSetting('lastWarehouseImport', null).then((li) => {
       const box = host.querySelector('#ie-lastwh');
       if (li && box) {
@@ -588,42 +585,110 @@
           : `Last details import: ${li.at} — ${li.fileName}`;
       }
     });
-    host.querySelector('#ie-bal').addEventListener('click', () => openImportDialog(false));
-    host.querySelector('#ie-bal-replace').addEventListener('click', () => openImportDialog(true));
+    host.querySelector('#ie-bal-replace').addEventListener('click', () => openImportDialog());
     host.querySelector('#ie-wh').addEventListener('click', () => openWarehouseDialog());
-    host.querySelector('#ie-exp-inv').addEventListener('click', () => {
-      global.EXCEL.exportInventoryBuckets([...App.state.balancesW.values()], App.state.settings.weightFactor);
-      toast(lang() ? 'تم التنزيل' : 'downloaded', 'ok');
-    });
-    host.querySelector('#ie-exp-tx').addEventListener('click', () => {
-      global.EXCEL.exportTransactions(App.state.transactions);
-      toast(lang() ? 'تم التنزيل' : 'downloaded', 'ok');
-    });
-    host.querySelector('#ie-exp-rolls').addEventListener('click', async () => {
-      const [rolls, reels] = await Promise.all([global.DB.getAll('rolls'), global.DB.getAll('reels')]);
-      const byRoll = new Map();
-      for (const r of reels) {
-        if (!byRoll.has(r.rollNo)) byRoll.set(r.rollNo, []);
-        byRoll.get(r.rollNo).push(r);
+    host.querySelector('#ie-wh-update').addEventListener('click', () => openRollUpdateDialog());
+    host.querySelector('#ie-exp-all').addEventListener('click', async () => {
+      const btn = host.querySelector('#ie-exp-all');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await global.EXCEL.exportFullWorkbook();
+        toast(lang()
+          ? `تم تنزيل نسخة إكسل: ${fmtNum(res.sheets.length)} ورقة`
+          : `Excel copy downloaded: ${res.sheets.length} sheets`, 'ok', 6000);
+      } catch (e) {
+        toast(lang() ? `فشل التصدير: ${e.message}` : `Export failed: ${e.message}`, 'err');
+      } finally {
+        if (btn) btn.disabled = false;
       }
-      const rows = [];
-      rolls.slice().sort((a, b) => a.rollNo - b.rollNo).forEach((roll) => {
-        (byRoll.get(roll.rollNo) || []).sort((a, b) => a.reelNo - b.reelNo).forEach((x) => {
-          rows.push([roll.rollNo, roll.date || '', x.reelNo, x.size == null ? '' : x.size,
-            x.weight == null ? '' : x.weight, x.gram == null ? '' : x.gram,
-            x.quality || '', global.TX.REEL_STATUS[x.status] || x.status, x.source === 'excel' ? (lang() ? 'مستوردة' : 'imported') : (lang() ? 'تسجيل بكر' : 'app')]);
-        });
-      });
-      global.EXCEL.exportReportAOA(lang() ? 'الرولات والبكر' : 'Rolls & reels',
-        [lang() ? 'رقم الرول' : 'Roll', lang() ? 'تاريخ الرول' : 'Roll date', lang() ? 'رقم البكرة' : 'Reel',
-         t('size'), `${ar_() ? 'الوزن (كجم)' : 'Weight (kg)'}`, t('gsm'), t('quality'), lang() ? 'الحالة' : 'Status', lang() ? 'المصدر' : 'Source'],
-        rows, null, 'الرولات_والبكر');
-      toast(lang() ? 'تم التنزيل' : 'downloaded', 'ok');
     });
     function ar_() { return lang(); }
   }
 
   /* ---------- استيراد ملف اجمالي المخزن (تفاصيل الرولات والبكر) ---------- */
+  /* تحديث الرولات من الملف: يقارن بالكود ويعرض ما سيختلف قبل أن يكتب. */
+  function openRollUpdateDialog() {
+    const node = el(`<div class="import-dialog">
+      <p class="muted">${lang()
+        ? 'ارفع ملف «اجمالي المخزن 2025.xlsx» لتصحيح رولات موجودة. تُقارن كل رول بكوّدها: المقاس والوزن والجرام والصنف والتاريخ. لا يُكتب شيء قبل أن ترى القائمة.'
+        : 'Upload the register to correct rolls that already exist. Each roll is matched by its code and compared on size, weight, gram, quality and date. Nothing is written until you have seen the list.'}</p>
+      <div class="import-zone" id="ru-zone">
+        <input type="file" id="ru-file" accept=".xlsx,.xls" hidden>
+        <div class="drop-hint">📁 ${lang() ? 'اختر الملف أو اسحبه هنا' : 'Choose the file or drop it here'}</div>
+        <div class="file-name" id="ru-name"></div>
+      </div>
+      <div id="ru-preview"></div>
+      <div class="form-error" id="ru-error"></div>
+      <div class="confirm-actions">
+        <button class="btn btn-warn" id="ru-commit" disabled>${lang() ? 'تطبيق التحديثات' : 'Apply the updates'}</button>
+        <button class="btn btn-ghost" id="ru-cancel">${t('cancel')}</button>
+      </div></div>`);
+    openModal(node, { title: lang() ? 'تحديث الرولات من الملف' : 'Update rolls from the file', wide: true });
+    const zone = node.querySelector('#ru-zone');
+    const fileIn = node.querySelector('#ru-file');
+    const commitBtn = node.querySelector('#ru-commit');
+    let diff = null;
+    zone.addEventListener('click', () => fileIn.click());
+    node.querySelector('#ru-cancel').addEventListener('click', closeModal);
+    fileIn.addEventListener('change', () => { if (fileIn.files[0]) handle(fileIn.files[0]); });
+    zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('drag'); });
+    zone.addEventListener('dragleave', () => zone.classList.remove('drag'));
+    zone.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('drag'); if (e.dataTransfer.files[0]) handle(e.dataTransfer.files[0]); });
+
+    async function handle(file) {
+      const errBox = node.querySelector('#ru-error');
+      errBox.textContent = '';
+      node.querySelector('#ru-name').textContent = file.name;
+      try {
+        const buf = await file.arrayBuffer();
+        const wb = global.XLSX.read(buf);
+        const parsed = global.EXCEL.parseWarehouseWorkbook(wb);
+        const [rolls, reels] = await Promise.all([global.DB.getAll('rolls'), global.DB.getAll('reels')]);
+        diff = global.EXCEL.diffRolls(parsed.rolls, rolls, reels);
+        const fld = (f) => ({ size: lang() ? 'المقاس' : 'size', weight: lang() ? 'الوزن' : 'weight', gram: lang() ? 'الجرام' : 'gram', quality: lang() ? 'الصنف' : 'quality', date: lang() ? 'التاريخ' : 'date' }[f] || f);
+        const rows = diff.changes.slice(0, 20).map((c) =>
+          `<tr><td>${esc(c.code)}</td><td>${esc(fld(c.field))}</td><td class="num">${esc(c.oldValue)}</td><td class="num">${esc(c.newValue)}</td></tr>`).join('');
+        node.querySelector('#ru-preview').innerHTML = `
+          <div class="import-stats">
+            <div class="imp-grid">
+              <div class="stat-mini"><span>${lang() ? 'حقول ستتغير' : 'Fields to change'}</span><strong>${fmtNum(diff.changes.length)}</strong></div>
+              <div class="stat-mini ok"><span>${lang() ? 'رولات مطابقة' : 'Rolls already correct'}</span><strong>${fmtNum(diff.sameRolls)}</strong></div>
+              <div class="stat-mini ok"><span>${lang() ? 'بكر مطابقة' : 'Reels already correct'}</span><strong>${fmtNum(diff.sameReels)}</strong></div>
+              <div class="stat-mini warn"><span>${lang() ? 'رولات غير موجودة (تُضاف من زر الإضافة)' : 'Not in the account (use the add button)'}</span><strong>${fmtNum(diff.newRolls)}</strong></div>
+              <div class="stat-mini warn"><span>${lang() ? 'بكر غير موجودة' : 'Reels not in the account'}</span><strong>${fmtNum(diff.newReels)}</strong></div>
+            </div>
+          </div>
+          ${diff.changes.length ? `<table class="data-table imp-recon">
+            <thead><tr><th>${lang() ? 'الكود' : 'Code'}</th><th>${lang() ? 'الحقل' : 'Field'}</th><th class="num">${lang() ? 'الحالي' : 'Now'}</th><th class="num">${lang() ? 'الجديد' : 'New'}</th></tr></thead>
+            <tbody>${rows}</tbody></table>
+            ${diff.changes.length > 20 ? `<p class="muted small">${lang() ? `وأول ${fmtNum(20)} فقط معروضة من ${fmtNum(diff.changes.length)}.` : `Showing the first 20 of ${fmtNum(diff.changes.length)}.`}</p>` : ''}`
+          : `<p class="muted small">${lang() ? 'لا فرق: كل ما في الملف مطابق لما في الحساب.' : 'No differences: everything in the file matches the account.'}</p>`}`;
+        commitBtn.disabled = !diff.changes.length;
+      } catch (e) {
+        console.error(e);
+        errBox.textContent = (lang() ? 'فشل قراءة الملف: ' : 'Failed to read: ') + e.message;
+      }
+    }
+
+    commitBtn.addEventListener('click', async () => {
+      if (!diff || !diff.changes.length) return;
+      commitBtn.disabled = true;
+      commitBtn.textContent = lang() ? 'جارٍ التطبيق…' : 'Applying…';
+      try {
+        const res = await global.TX.applyRollDiffs(diff.changes);
+        await global.DB.logAudit({ entity: 'database', action: 'rolls-update', entityId: null, before: null, after: null,
+          details: `fields=${diff.changes.length}, rows=${res.updated}` });
+        closeModal();
+        toast(lang() ? `تم تحديث ${fmtNum(res.updated)} صفًا` : `Updated ${fmtNum(res.updated)} rows`, 'ok', 6000);
+        await App.refresh();
+      } catch (e) {
+        commitBtn.disabled = false;
+        commitBtn.textContent = lang() ? 'تطبيق التحديثات' : 'Apply the updates';
+        node.querySelector('#ru-error').textContent = (lang() ? 'فشل التطبيق: ' : 'Apply failed: ') + e.message;
+      }
+    });
+  }
+
   function openWarehouseDialog() {
     const node = el(`<div class="import-dialog">
       <p class="muted">${lang()
@@ -727,7 +792,8 @@
   }
 
   if (global.App && global.App.registerView) {
-    global.App.registerView('import', renderImportExport);
+    global.App.registerView('data', renderImportExport);
+    global.App.registerView('import', renderBackup);
     global.App.registerView('backup', renderBackup);
     global.App.registerView('settings', renderSettings);
   }

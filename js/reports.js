@@ -152,9 +152,10 @@
       const title = lang() ? rep.name : rep.en;
 
       /* hierarchy comparator: family → GSM → roll weight → size */
+      const familyOrder = App.productFamilies();
       const byHierarchy = (a, b) => {
-        const ia = CANON.indexOf(a.family), ib = CANON.indexOf(b.family);
-        const oa = ia < 0 ? CANON.length : ia, ob = ib < 0 ? CANON.length : ib;
+        const ia = familyOrder.indexOf(a.family), ib = familyOrder.indexOf(b.family);
+        const oa = ia < 0 ? familyOrder.length : ia, ob = ib < 0 ? familyOrder.length : ib;
         return oa - ob || a.family.localeCompare(b.family, 'ar') || Number(a.gsm) - Number(b.gsm) ||
           (a.weight == null ? -1 : b.weight == null ? 1 : a.weight - b.weight) || Number(a.size) - Number(b.size);
       };
@@ -165,13 +166,14 @@
         const scopeTx = to ? App.state.transactions.filter((r) => String(r.date || '') <= to)
           : App.state.transactions;
         const balanceMap = global.CALC.computeBalances(scopeTx);
+        const familyOrder2 = App.productFamilies();
         const rows = [...balanceMap.values()].map((b) => ({
           quality: b.quality, family: familyOf(b.quality), gsm: b.gsm,
           size: b.size, net: b.net,
           estWeight: global.CALC.productWeight(b.size, b.net, wf),
         })).filter((r) => r.net > 0).filter(filterCombo).sort((a, b) => {
-          const ia = CANON.indexOf(a.family), ib = CANON.indexOf(b.family);
-          const oa = ia < 0 ? CANON.length : ia, ob = ib < 0 ? CANON.length : ib;
+          const ia = familyOrder2.indexOf(a.family), ib = familyOrder2.indexOf(b.family);
+          const oa = ia < 0 ? familyOrder2.length : ia, ob = ib < 0 ? familyOrder2.length : ib;
           return oa - ob || a.family.localeCompare(b.family, 'ar') ||
             Number(a.gsm) - Number(b.gsm) || Number(a.size) - Number(b.size);
         });
@@ -211,9 +213,10 @@
           weightLabel: b.weight == null ? '—' : fmtNum(b.weight),
           estWeight: global.CALC.productWeight(b.size, b.net, wf),
         })).filter(filterCombo).filter((r) => r.net !== 0);
+        const familyOrder3 = App.productFamilies();
         rows.sort((a, b) => {
-          const ia = CANON.indexOf(a.family), ib = CANON.indexOf(b.family);
-          const oa = ia < 0 ? CANON.length : ia, ob = ib < 0 ? CANON.length : ib;
+          const ia = familyOrder3.indexOf(a.family), ib = familyOrder3.indexOf(b.family);
+          const oa = ia < 0 ? familyOrder3.length : ia, ob = ib < 0 ? familyOrder3.length : ib;
           return oa - ob || a.family.localeCompare(b.family, 'ar') || Number(a.gsm) - Number(b.gsm) ||
             (a.weight == null ? -1 : b.weight == null ? 1 : a.weight - b.weight) || Number(a.size) - Number(b.size);
         });
@@ -310,7 +313,7 @@
           const st = d.kind === 'permit' ? (d.status === 'draft' ? (lang() ? 'مسودة' : 'draft') : (lang() ? 'معتمد' : 'approved')) : (lang() ? 'مستورد' : 'imported');
           for (const l of d.lines) {
             rows.push([d.permitNo || '—', fmtDate(d.date), d.customer || '',
-              d.cls ? global.TX.CLS_LABEL[d.cls] : '—',
+              (d.cls && global.TX.CLS_LABEL[d.cls]) || '—',
               st,
               l.family, fmtNum(l.gsm), fmtNum(l.size), fmtNum(l.qty),
               l.weightKg != null ? fmtNum(l.weightKg, 3) : (lang() ? 'تقديري' : 'est.')]);
@@ -554,29 +557,65 @@
       headers: model.headers,
       totalsRow: model.totalsRow || null,
     };
-    const SAMPLE = 50;
-    const probe = buildReportPage(meta, (model.rows || []).slice(0, SAMPLE), 1, 1);
-    probe.classList.add('probe');
-    probe.style.cssText = 'position:fixed; visibility:hidden; left:-9999px; top:0;';
-    document.body.appendChild(probe);
-    const contentEl = probe.querySelector('.rp-content');
-    const theadH = probe.querySelector('thead').offsetHeight;
-    const tfootEl = probe.querySelector('tfoot');
-    const tfootH = tfootEl ? tfootEl.offsetHeight : 0;
-    const trs = [...probe.querySelectorAll('tbody tr')];
-    const hs = trs.map((tr) => tr.offsetHeight);
-    const avgH = hs.length ? hs.reduce((a, b) => a + b, 0) / hs.length : 20;
-    const contentSpace = contentEl.clientHeight;
-    probe.remove();
-    const availH = Math.max(140, contentSpace - theadH - tfootH - 46);
-    const capacity = Math.max(5, Math.floor(availH / Math.max(avgH, 16)));
+    /* القياس على نوع الصفحة نفسه: صفحة عادية (بلا إجماليات ولا توقيعات)
+       وصفحة أخيرة (بالإجماليات والتوقيعات)، لأن الأخيرة تتسع لصفوف أقل.
+       نضيف صفوفاً حتى يفيض المحتوى فعلاً، فلا نعتمد على تقدير بمتوسط
+       ارتفاع الصف. */
     const total = (model.rows || []).length;
+    const sample = (model.rows || []).slice(0, 50);
+    const measure = (pageNo, pageTotal) => {
+      const probe = buildReportPage(meta, sample, pageNo, pageTotal);
+      probe.classList.add('probe');
+      probe.style.cssText = 'position:fixed; visibility:hidden; left:-9999px; top:0;';
+      document.body.appendChild(probe);
+      /* القياس بقيم الطباعة لا بقيم الشاشة: القاعدة المطبوعة تُضيّق الحشو
+         وتصغّر الخط، فنطبق نفس القيم على نسخة القياس. */
+      probe.querySelectorAll('.rp-table th, .rp-table td').forEach((cell) => {
+        cell.style.padding = '5px 8px';
+        cell.style.lineHeight = '1.35';
+        cell.style.fontSize = '11.5px';
+      });
+      const contentEl = probe.querySelector('.rp-content');
+      const tbodyEl = probe.querySelector('tbody');
+      const firstRow = tbodyEl.querySelector('tr');
+      const rowHTML = firstRow
+        ? firstRow.outerHTML
+        : `<tr>${meta.headers.map(() => '<td>&nbsp;</td>').join('')}</tr>`;
+      tbodyEl.innerHTML = '';
+      let fit = 0;
+      for (let i = 1; i <= 120; i += 1) {
+        tbodyEl.insertAdjacentHTML('beforeend', rowHTML);
+        if (contentEl.scrollHeight > contentEl.clientHeight + 1) break;
+        fit = i;
+      }
+      probe.remove();
+      return Math.max(5, fit);
+    };
+    const capRegular = measure(1, 2);
+    const capLast = measure(2, 2);
     const chunks = [];
-    if (total === 0) chunks.push([]);
-    for (let i = 0; i < total; i += capacity) chunks.push(model.rows.slice(i, i + capacity));
+    if (total === 0) {
+      chunks.push([]);
+    } else {
+      let rest = total;
+      let taken = 0;
+      while (rest > 0) {
+        const room = rest <= capLast ? capLast : capRegular;
+        const take = Math.min(room, rest);
+        if (take <= 0) break;
+        chunks.push(model.rows.slice(taken, taken + take));
+        taken += take;
+        rest -= take;
+      }
+      /* آخر صفحة تحمل الإجماليات والتوقيعات، وسعتها أقل: نُخرج الفائض
+         إلى صفحة أخيرة قصيرة بدل قسمة الصفحة نصفين. */
+      if (chunks.length && chunks[chunks.length - 1].length > capLast) {
+        const tail = chunks.pop();
+        chunks.push(tail.slice(0, capLast), tail.slice(capLast));
+      }
+    }
     return chunks.map((rowsChunk, i) => {
       const page = buildReportPage(meta, rowsChunk, i + 1, chunks.length);
-      /* تقرير عريض: صفحة A4 عرضية عبر named page (اختياري حسب التقرير) */
       if (model.orientation === 'landscape') page.classList.add('is-landscape');
       return page;
     });

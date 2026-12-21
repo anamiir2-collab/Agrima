@@ -1413,7 +1413,7 @@
         <div class="card chart-card"><h3>${t('monthlyMovement')}</h3><div class="chart-box"><canvas id="chart-monthly"></canvas></div></div>
         <div class="card chart-card"><h3>${t('topProducts')}</h3><div class="chart-box"><canvas id="chart-top"></canvas></div></div>
       </div>
-      <div class="grid-2">
+      <div class="dash-stack" style="display:flex;flex-direction:column;gap:16px">
         <div class="card">
           <div class="card-head-row"><h3>${t('byProduct')}</h3>
             <button class="link-btn" data-nav="inventory">${t('viewAll')}</button></div>

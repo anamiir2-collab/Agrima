@@ -237,7 +237,7 @@
       <div class="card table-wrap" id="rl-table"></div>`;
 
     let rolls = [], reelsByRoll = new Map(), page = 0;
-    let selectedDay = todayISO(), showAllDays = false;
+    let selectedDay = todayISO(), showAllDays = true;
     const PAGE_SIZE = 40;
     const dayLabel = (iso) => {
       if (!iso) return '';

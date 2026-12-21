@@ -379,8 +379,12 @@
           : 'Pick a date to view or register that day’s reservations. Each day is independent; nothing is carried over automatically. Reservations are tracking-only and never change inventory.'}</div>
       </div>
       <div class="card filters resv-day-filters">
-        <label class="fl"><span>${ar() ? 'تاريخ الحجز' : 'Reservation date'}</span>
-          <input type="date" id="rv-date" value="${esc(selDate())}"></label>
+        <div class="resv-date-nav">
+          <button class="btn btn-ghost" id="rv-date-prev" type="button" aria-label="${ar() ? 'اليوم السابق' : 'Previous day'}">‹</button>
+          <div class="resv-date-current"><span>${ar() ? 'التاريخ واليوم' : 'Date and day'}</span><strong id="rv-date-label"></strong></div>
+          <button class="btn btn-ghost" id="rv-date-next" type="button" aria-label="${ar() ? 'اليوم التالي' : 'Next day'}">›</button>
+          <input type="date" id="rv-date" value="${esc(selDate())}" aria-label="${ar() ? 'اختيار التاريخ' : 'Choose date'}">
+        </div>
         <label class="fl"><span>${ar() ? 'العميل' : 'Customer'}</span>
           <select id="rv-cust"><option value="">${ar() ? 'الكل' : 'All'}</option>
             ${customers.map((c) => `<option value="${esc(c)}" ${selectedCustomer() === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
@@ -497,6 +501,11 @@
       rows = App.reservationReportRows(custSet, selDate());
       renderRows();
       renderStats();
+      const dateLabel = host.querySelector('#rv-date-label');
+      if (dateLabel) {
+        const d = new Date(selDate() + 'T12:00:00');
+        dateLabel.textContent = new Intl.DateTimeFormat(ar() ? 'ar-EG' : 'en-GB', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }).format(d);
+      }
       const tonInput = host.querySelector('#rv-production-ton');
       if (tonInput) tonInput.value = getDailyProductionTons(selDate());
       const dailyCodes = getDailyProductionCodes(selDate());
@@ -614,6 +623,15 @@
       if (!saveDailyProductionCodes(selDate(), fromCode, toCode)) return;
       toast(ar() ? 'تم حفظ بيانات إنتاج اليوم والأكواد' : 'Daily production details and codes saved', 'ok');
     });
+    const changeSelectedDate = (delta) => {
+      const d = new Date(selDate() + 'T12:00:00');
+      d.setDate(d.getDate() + delta);
+      App.resvSelectedDate = [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
+      host.querySelector('#rv-date').value = App.resvSelectedDate;
+      refreshRows();
+    };
+    host.querySelector('#rv-date-prev').addEventListener('click', () => changeSelectedDate(-1));
+    host.querySelector('#rv-date-next').addEventListener('click', () => changeSelectedDate(1));
     host.querySelector('#rv-date').addEventListener('change', (e) => {
       App.resvSelectedDate = e.target.value || todayISO();
       refreshRows();
@@ -1344,6 +1362,7 @@
   /* Read-only provider for daily production reports. Counts are based on the
      original active reservation quantities; this API never writes reservations. */
   App.getReservationDailyProductionTons = (date) => getDailyProductionTons(date);
+  App.getReservationDailyProductionCodes = (date) => getDailyProductionCodes(date);
   App.getDailyProductionReservationRows = () => {
     const data = computeAll();
     const rows = [];

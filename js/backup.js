@@ -389,8 +389,8 @@
             <button class="btn btn-warn" id="set-import-balance">${lang() ? 'استيراد ملف الرصيد' : 'Import balance file'}</button>
           </article>
           <article class="card settings-action-card">
-            <div><h3>${lang() ? 'استيراد تفاصيل الرولات والبكر' : 'Import rolls & reels details'}</h3><p class="muted small">${lang() ? 'إضافة تفاصيل الرولات والبكر من ملف المخزن دون تغيير رصيد الحركات.' : 'Import roll and reel details without changing movement balances.'}</p></div>
-            <button class="btn btn-primary" id="set-import-details">${lang() ? 'استيراد التفاصيل' : 'Import details'}</button>
+            <div><h3>${lang() ? 'استيراد مع استبدال بيانات الرصيد' : 'Import with balance replacement'}</h3><p class="muted small">${lang() ? 'استيراد الملف مع استبدال بيانات الرصيد الحالية بعد مراجعة المعاينة والتأكيد.' : 'Import the file and replace current balance data after preview and confirmation.'}</p></div>
+            <button class="btn btn-primary" id="set-import-details">${lang() ? 'استيراد مع الاستبدال' : 'Import & replace'}</button>
           </article>
         </div>
       </section>
@@ -456,8 +456,8 @@
 
 
     host.querySelector('#set-import-balance').addEventListener('click', () => global.BACKUP.openImportDialog(false));
-    host.querySelector('#set-import-details').addEventListener('click', () => App.navigate('import'));
-    host.querySelector('#set-open-import-export').addEventListener('click', () => App.navigate('import'));
+    host.querySelector('#set-import-details').addEventListener('click', () => global.BACKUP.openImportDialog(true));
+    host.querySelector('#set-open-import-export').addEventListener('click', () => App.navigate('backup'));
     host.querySelector('#set-open-backup').addEventListener('click', () => App.navigate('backup'));
     host.querySelector('#set-open-restore').addEventListener('click', () => App.navigate('backup'));
     /* document numbering sequences (independent tax / non-tax) */

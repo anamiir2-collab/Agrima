@@ -1872,3 +1872,30 @@ body.modal-open { overflow: hidden; }
 /* the danger group is marked by its heading, not by an edge that reads as a line on a phone */
 .data-h.danger-h{ color: var(--danger); }
 .set-card.danger-zone{ border-inline-start: 0; }
+
+/* تفاصيل الرول: توزيع عدادات الحالة على عرض الشاشة بدل العمود الضيق */
+.roll-details .details-head { display: block; }
+.roll-details .details-balance {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: .65rem;
+  margin-top: .9rem;
+}
+.roll-details .details-balance .stat-mini {
+  min-width: 0;
+  min-height: 68px;
+  justify-content: center;
+  padding: .65rem .75rem;
+}
+.roll-details .details-balance .stat-mini span {
+  line-height: 1.4;
+  white-space: normal;
+}
+@media (max-width: 900px) {
+  .roll-details .details-balance { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .roll-details .details-balance { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+

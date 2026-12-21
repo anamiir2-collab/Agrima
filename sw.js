@@ -6,14 +6,14 @@
    ========================================================================= */
 'use strict';
 
-const CACHE = 'agrima-standalone-v3';
+const CACHE = 'agrima-standalone-v4';
 
 const PRECACHE = [
   './',
   './index.html',
   './manifest.json',
   './assets/icons/amirix-mark.svg',
-  './css/style.css?v=v103-resv-compact',
+  './css/style.css?v=v104-date-nav',
   './js/customer-profiles.js',
   './css/print.css?v=v51-printfill',
   './css/ui-system.css?v=v11-ui',
@@ -38,12 +38,12 @@ const PRECACHE = [
   './js/quality-issues.js',
   './js/monthly-loading.js?v=v57-products',
   './js/issuedocs.js?v=v58-clsguard',
-  './js/reservations.js?v=v58-code-range',
+  './js/reservations.js?v=v59-date-nav',
   './js/daily-production.js',
   './js/monthly-production.js',
   './js/daily-production-comparison.js',
   './js/monthly-outlog.js',
-  './js/reservations-print.js',
+  './js/reservations-print.js?v=v2-daily-summary',
   './js/reports.js?v=v61-clsguard',
   './js/backup.js?v=v93-settings',
   './vendor/xlsx.full.min.js',
